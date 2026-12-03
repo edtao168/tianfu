@@ -14,11 +14,9 @@ class RecurringIndex extends Component
 {
     use WithPagination, WithAlert;
 
-    public int $shop_id = 1;
-    
     // 表單屬性
     public bool $showModal = false;
-	public bool $showCategoryPicker = false;
+    public bool $showCategoryPicker = false;
     public ?int $editingId = null;
     public string $name = '';
     public string $type = 'expense';
@@ -51,6 +49,17 @@ class RecurringIndex extends Component
         $this->categoryId = 2;
     }
 
+    /**
+     * 取得當前帳本 ID。
+     *
+     * 從 session 讀取，而非寫死。每次呼叫都讀最新值，
+     * 避免切換帳本後用到舊值。
+     */
+    private function currentShopId(): int
+    {
+        return (int) (session('current_shop_id') ?? 1);
+    }
+
     public function updatedType($value)
     {
         if ($value === 'expense') {
@@ -61,15 +70,15 @@ class RecurringIndex extends Component
             $this->categoryId = null;
             $this->toAccountId = null;
         }
-		
-		// 型別切換時若選擇器仍開著，一併關閉，避免顯示舊 type 的分類。
+
+        // 型別切換時若選擇器仍開著，一併關閉，避免顯示舊 type 的分類。
         $this->closeCategoryPicker();
     }
 
     public function openCreateModal()
     {
         $this->reset([
-            'editingId', 'name', 'type', 'fromAccountId', 'toAccountId', 
+            'editingId', 'name', 'type', 'fromAccountId', 'toAccountId',
             'categoryId', 'amount', 'interval', 'endDate', 'memo', 'isActive'
         ]);
         $this->cycle_unit = 'yearly';
@@ -78,8 +87,8 @@ class RecurringIndex extends Component
         $this->type = 'expense';
         $this->showModal = true;
     }
-	
-	public function openCategoryPicker(): void
+
+    public function openCategoryPicker(): void
     {
         $this->showCategoryPicker = true;
     }
@@ -98,7 +107,7 @@ class RecurringIndex extends Component
     public function edit($id)
     {
         $item = TransactionTemplate::recurring()
-            ->where('shop_id', $this->shop_id)
+            ->where('shop_id', $this->currentShopId())
             ->findOrFail($id);
 
         $this->editingId = $item->id;
@@ -129,7 +138,7 @@ class RecurringIndex extends Component
         }
 
         $data = [
-            'shop_id' => $this->shop_id,
+            'shop_id' => $this->currentShopId(),
             'user_id' => $userId,
             'name' => $this->name,
             'type' => $this->type,
@@ -147,7 +156,7 @@ class RecurringIndex extends Component
         ];
 
         if ($this->editingId) {
-            TransactionTemplate::where('shop_id', $this->shop_id)
+            TransactionTemplate::where('shop_id', $this->currentShopId())
                 ->recurring()
                 ->findOrFail($this->editingId)
                 ->update($data);
@@ -163,9 +172,9 @@ class RecurringIndex extends Component
     public function delete($id)
     {
         $item = TransactionTemplate::recurring()
-            ->where('shop_id', $this->shop_id)
+            ->where('shop_id', $this->currentShopId())
             ->findOrFail($id);
-            
+
         $item->delete();
         $this->showSuccess('定期收支項目已刪除');
     }
@@ -175,7 +184,7 @@ class RecurringIndex extends Component
         // 轉為陣列格式，供 <x-account-select> 與 <x-choices> 使用。
         // 格式與 TransactionModal::getAccountsProperty() 一致，含 balance / currency。
         return FinancialAccount::where('is_active', true)
-            ->where('shop_id', $this->shop_id)
+            ->where('shop_id', $this->currentShopId())
             ->get()
             ->map(fn($a) => [
                 'id' => $a->id,
@@ -186,11 +195,11 @@ class RecurringIndex extends Component
             ->toArray();
     }
 
-	public function getCategoriesProperty()
+    public function getCategoriesProperty()
     {
         // 只取父分類，並 eager load 同 type 的 children，
         // 供 <x-category-picker> 展開子分類使用。
-        return Category::where('shop_id', $this->shop_id)
+        return Category::where('shop_id', $this->currentShopId())
             ->where('type', $this->type)
             ->whereNull('parent_id')
             ->with(['children' => function ($query) {
@@ -200,22 +209,22 @@ class RecurringIndex extends Component
             ->orderBy('sort_order')
             ->get();
     }
-	
-	public function getSelectedCategoryProperty()
+
+    public function getSelectedCategoryProperty()
     {
         if (!$this->categoryId) {
             return null;
         }
 
         return Category::with('parent')
-            ->where('shop_id', $this->shop_id)
+            ->where('shop_id', $this->currentShopId())
             ->find($this->categoryId);
     }
 
     public function render()
     {
         $items = TransactionTemplate::recurring()
-            ->where('shop_id', $this->shop_id)
+            ->where('shop_id', $this->currentShopId())
             ->orderBy('next_due_date', 'asc')
             ->paginate(10);
 

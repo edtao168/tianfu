@@ -78,7 +78,7 @@ class Currency extends Model
     /**
      * 取得使用此幣別的財務帳戶
      *
-     * 註：關聯查詢會套用 FinancialAccount 的 HasShop global scope（shop_id = 1），
+     * 註：* 關聯查詢會套用 HasShop 的 global scope（動態讀取當前帳本的 shop_id）。
      *     單帳本下等價；多帳本啟用時，需確認當前帳本一致。
      */
     public function financialAccounts(): HasMany
@@ -110,7 +110,7 @@ class Currency extends Model
      * 篩選指定帳本的幣別
      *
      * 註：此 scope 的 where('shop_id', $shopId) 與 HasShop 的 global scope
-     *     （shop_id = 1）在單帳本下等價；多帳本啟用時，HasShop 改動態後，
+     *     （shop_id = 當前帳本）在單帳本下等價；多帳本啟用時，HasShop 改動態後，
      *     此 scope 可保留（重複但正確）或移除以避免條件疊加。
      */
     public function scopeForShop($query, $shopId)
@@ -231,13 +231,7 @@ class Currency extends Model
     /**
      * The "booted" method of the model.
      *
-     * 註：HasShop 的 global scope 為 where('shop_id', 1)。
-     *     static::where('shop_id', $currency->shop_id) 會與 global scope 疊加：
-     *     - 單帳本（$currency->shop_id = 1）：等價，無害。
-     *     - 多帳本（$currency->shop_id ≠ 1）：where('shop_id', 1) AND where('shop_id', ?) 空集合，
-     *       導致設定基準幣時不會取消其他幣別的 is_base，可能出現多個 is_base。
-     *     多帳本啟用時，此處需改用 withoutGlobalScope('shop_isolation')
-     *     或改為動態查詢。單帳本過渡期暫不處理。
+     * 註：關聯查詢會套用 HasShop 的 global scope（動態讀取當前帳本的 shop_id）。
      */
     protected static function booted(): void
     {

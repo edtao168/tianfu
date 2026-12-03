@@ -71,7 +71,7 @@ class Category extends Model
     }
 
     /**
-     * 關聯查詢會套用 Transaction 的 HasShop global scope（shop_id = 1），
+     * 關聯查詢會套用 HasShop 的 global scope（動態讀取當前帳本的 shop_id）。
      * 單帳本下等價；多帳本啟用時，需確認當前帳本一致。
      */
     public function records(): HasMany

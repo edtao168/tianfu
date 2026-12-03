@@ -45,7 +45,7 @@ class FinancialAccount extends Model
      * 取得帳戶動態計算後的實際餘額 (Decimal 16,4 嚴謹計算)
      *
      * 註：此處 Transaction::where('shop_id', $this->shop_id) 的顯式條件，
-     *     與 Transaction 的 HasShop global scope（shop_id = 1）在單帳本下等價；
+     *     與 Transaction 的 HasShop global scope（shop_id = 當前帳本）在單帳本下等價；
      *     多帳本啟用時，HasShop 改動態後，此處可保留（重複但正確）或移除。
      */
     public function getCalculatedBalanceAttribute(): string
@@ -106,7 +106,7 @@ class FinancialAccount extends Model
 	/**
      * 一個帳戶擁有多筆交易明細
      *
-     * 註：關聯查詢會套用 Transaction 的 HasShop global scope（shop_id = 1），
+     * 註：關聯查詢會套用 Transaction 的 HasShop global scope（shop_id = 當前帳本），
      *     單帳本下等價；多帳本啟用時，需確認 $account->shop_id 與當前帳本一致。
      */
     public function transactions(): HasMany

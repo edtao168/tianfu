@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Livewire\Component;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Computed;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use App\Models\Currency;
 use App\Models\FinancialAccount;
@@ -40,7 +41,12 @@ class AccountIndex extends Component
     // ============================================================
     public function mount()
     {
-        $this->currentShopId = session('current_shop_id', Shop::first()?->id);
+        // 取當前帳本：優先 session，其次當前 user 所屬的第一個 shop，最後 fallback 1。
+		// 註：不可用 Shop::first()，因為那是「資料庫中第一個 shop」，
+		//     多帳本時可能不是當前 user 所屬的 shop。
+		$this->currentShopId = session('current_shop_id')
+			?? auth()->user()?->shops()->value('shops.id')
+			?? 1;
         $this->loadPeriodStats();
 		
 		// 檢查是否有背景自動生成的定期收支通知
@@ -71,10 +77,11 @@ class AccountIndex extends Component
     // ============================================================
     
     #[Computed]
-    public function shops()
-    {
-        return Shop::all();
-    }
+	public function shops()
+	{
+		// 只取當前 user 所屬的 shop，避免看到不屬於自己的帳本
+		return auth()->user()?->shops()->get() ?? collect();
+	}
     
 	#[Computed]
 	public function currencyGroups()
@@ -552,10 +559,10 @@ class AccountIndex extends Component
     {
         $account = FinancialAccount::findOrFail($id);
         
-        // P2-6：以 closure 包住兩個 orWhere 條件，避免 global scope（shop_isolation）
-        // 的 where('shop_id', 1) 因 OR 優先序而只約束其中一支。
-        // 原寫法實際 SQL 為：(shop_id = 1 AND from_account_id = ?) OR to_account_id = ?
-        // → to_account_id 分支不受 shop 限制，多帳本下會誤判。
+        // 以 closure 包住兩個 orWhere 條件，避免 global scope 的 where('shop_id', ...)
+		// 因 OR 優先序而只約束其中一支。
+		// 原寫法實際 SQL 為：(shop_id = <當前> AND from_account_id = ?) OR to_account_id = ?
+		// → to_account_id 分支不受 shop 限制，多帳本下會誤判。
         $hasTransactions = Transaction::where(function ($q) use ($id) {
                 $q->where('from_account_id', $id)
                   ->orWhere('to_account_id', $id);
@@ -598,11 +605,17 @@ class AccountIndex extends Component
 	}
     
     public function switchShop($shopId)
-    {
-        $this->currentShopId = $shopId;
-        session(['current_shop_id' => $shopId]);
-        $this->refreshData();
-    }
+	{
+		// 檢查 user 是否屬於該 shop
+		if (!auth()->user()?->shops()->where('shops.id', $shopId)->exists()) {
+			$this->dispatch('notify', message: '您不屬於該帳本', type: 'error');
+			return;
+		}
+
+		$this->currentShopId = $shopId;
+		session(['current_shop_id' => $shopId]);
+		$this->refreshData();
+	}
     
     // ============================================================
     // 渲染

@@ -27,7 +27,7 @@ class TransactionModal extends Component
     public bool $showTemplateList = false;
     public bool $showCategoryPicker = false;
     public bool $isTemplateCategoryPicker = false;
-    public ?string $categoryPickerReturnTo = null;  // 'transaction' | 'template' | null
+    public ?string $categoryPickerReturnTo = null;
 
     public ?int $transactionId = null;
     public string $type = 'expense';
@@ -37,13 +37,10 @@ class TransactionModal extends Component
     public string $amount = '';
     public string $recordedAt = '';
     public string $memo = '';
-    public int $shop_id = 1;
 
-    // 照片上傳相關屬性
     public $photo;
     public ?string $existingPhotoPath = null;
 
-    // 範本表單欄位
     public ?int $editingTemplateId = null;
     public string $templateType = 'expense';
     public string $templateName = '';
@@ -66,8 +63,16 @@ class TransactionModal extends Component
     }
 
     /**
-     * 當 WithDateNavigation 更新 currentDate 後觸發 Hook
+     * 取得當前帳本 ID。
+     *
+     * 從 session 讀取，而非寫死。每次呼叫都讀最新值，
+     * 避免切換帳本後用到舊值。
      */
+    private function currentShopId(): int
+    {
+        return (int) (session('current_shop_id') ?? 1);
+    }
+
     public function onDateChanged(): void
     {
         $timePart = strlen($this->recordedAt) >= 16
@@ -84,7 +89,7 @@ class TransactionModal extends Component
         $this->showTemplateList = false;
 
         if ($transactionId) {
-            $transaction = Transaction::where('shop_id', $this->shop_id)
+            $transaction = Transaction::where('shop_id', $this->currentShopId())
                 ->find($transactionId);
 
             if (!$transaction) {
@@ -136,20 +141,20 @@ class TransactionModal extends Component
     public function updatedFromAccountId($value)
     {
         unset($this->accounts);
-		
-		if ($this->type === 'transfer' && $this->toAccountId) {
-			$from = FinancialAccount::find($value);
-			$to = FinancialAccount::find($this->toAccountId);
 
-			if ($from && $to && $from->currency !== $to->currency) {
-				$this->toAccountId = null;
-				$this->warning(sprintf(
-					'已清除轉入帳戶：%s 與 %s 幣別不同，無法直接轉帳',
-					$from->currency,
-					$to->currency
-				));
-			}
-		}
+        if ($this->type === 'transfer' && $this->toAccountId) {
+            $from = FinancialAccount::find($value);
+            $to = FinancialAccount::find($this->toAccountId);
+
+            if ($from && $to && $from->currency !== $to->currency) {
+                $this->toAccountId = null;
+                $this->warning(sprintf(
+                    '已清除轉入帳戶：%s 與 %s 幣別不同，無法直接轉帳',
+                    $from->currency,
+                    $to->currency
+                ));
+            }
+        }
     }
 
     public function updatedToAccountId($value)
@@ -243,11 +248,6 @@ class TransactionModal extends Component
         $this->closeCategoryPicker();
     }
 
-    /**
-     * 關閉類別選擇器並清理 context 狀態。
-     * 供 <x-category-picker> 的關閉/取消按鈕呼叫，也供 selectCategory() 內部重用。
-     * 狀態清理與舊版 selectCategory() 完全一致，避免殘留 categoryPickerReturnTo。
-     */
     public function closeCategoryPicker(): void
     {
         $this->showCategoryPicker = false;
@@ -278,7 +278,7 @@ class TransactionModal extends Component
         }
 
         $account = FinancialAccount::where('id', $this->fromAccountId)
-            ->where('shop_id', $this->shop_id)
+            ->where('shop_id', $this->currentShopId())
             ->first();
 
         return $account ? $account->calculated_balance : 0;
@@ -307,7 +307,7 @@ class TransactionModal extends Component
     public function getAccountsProperty()
     {
         return FinancialAccount::where('is_active', true)
-            ->where('shop_id', $this->shop_id)
+            ->where('shop_id', $this->currentShopId())
             ->get()
             ->map(fn($a) => [
                 'id' => $a->id,
@@ -320,9 +320,6 @@ class TransactionModal extends Component
 
     public function getFilteredCategoriesProperty()
     {
-        // context 判斷以 categoryPickerReturnTo 為主，isTemplateCategoryPicker 為輔。
-        // 兩者理論上同步（openCategoryPicker 會一起設），但前者在選擇器生命週期內更穩定，
-        // 避免未來若有人提早清掉 isTemplateCategoryPicker 導致讀錯 type。
         $isTemplateContext = $this->categoryPickerReturnTo === 'template'
             || $this->isTemplateCategoryPicker;
 
@@ -330,7 +327,7 @@ class TransactionModal extends Component
             ? ($this->templateType ?? 'expense')
             : $this->type;
 
-        return Category::where('shop_id', $this->shop_id)
+        return Category::where('shop_id', $this->currentShopId())
             ->where('type', $type)
             ->whereNull('parent_id')
             ->with(['children' => function($query) use ($type) {
@@ -343,16 +340,11 @@ class TransactionModal extends Component
 
     public function getTemplatesProperty()
     {
-        $query = TransactionTemplate::standard()->where('shop_id', $this->shop_id);
-
-        if (Auth::check()) {
-            $query->where(function($q) {
-                $q->where('user_id', Auth::id())
-                  ->orWhereNull('user_id');
-            });
-        }
-
-        return $query->orderBy('name')->get()->toArray();
+        return TransactionTemplate::standard()
+            ->where('shop_id', $this->currentShopId())
+            ->orderBy('name')
+            ->get()
+            ->toArray();
     }
 
     public function openTemplateList()
@@ -428,7 +420,7 @@ class TransactionModal extends Component
 
         $templateData = [
             'user_id' => $userId,
-            'shop_id' => $this->shop_id,
+            'shop_id' => $this->currentShopId(),
             'type' => $this->templateType,
             'name' => $this->templateName,
             'amount' => $amount,
@@ -480,29 +472,31 @@ class TransactionModal extends Component
             $finalPhotoPath = $this->photo->store('transactions', 'public');
         }
 
-        DB::transaction(function () use ($userId, $finalPhotoPath) {
+        // 在 closure 外先取 shopId，避免 closure 內多次呼叫 session()
+        $shopId = $this->currentShopId();
+
+        DB::transaction(function () use ($userId, $finalPhotoPath, $shopId) {
             // 1. 轉帳模式
             if ($this->type === 'transfer') {
                 $fromAccount = FinancialAccount::where('id', $this->fromAccountId)
-                    ->where('shop_id', $this->shop_id)
+                    ->where('shop_id', $shopId)
                     ->lockForUpdate()->firstOrFail();
                 $toAccount = FinancialAccount::where('id', $this->toAccountId)
-                    ->where('shop_id', $this->shop_id)
+                    ->where('shop_id', $shopId)
                     ->lockForUpdate()->firstOrFail();
 
-				if ($fromAccount && $toAccount && $fromAccount->currency !== $toAccount->currency) {
-					throw new \Exception(sprintf(
-						'轉帳僅支援相同幣別（%s → %s 為不同幣別，請改用「支出」與「收入」分別記錄）',
-						$fromAccount->currency,
-						$toAccount->currency
-					));
-				}
-				
-				// 檢查轉出帳戶可用餘額（含編輯時加回原記錄）
+                if ($fromAccount && $toAccount && $fromAccount->currency !== $toAccount->currency) {
+                    throw new \Exception(sprintf(
+                        '轉帳僅支援相同幣別（%s → %s 為不同幣別，請改用「支出」與「收入」分別記錄）',
+                        $fromAccount->currency,
+                        $toAccount->currency
+                    ));
+                }
+
                 $availableBalance = $fromAccount->calculated_balance;
 
                 if ($this->transactionId) {
-                    $original = Transaction::where('shop_id', $this->shop_id)
+                    $original = Transaction::where('shop_id', $shopId)
                         ->find($this->transactionId);
 
                     if ($original) {
@@ -528,7 +522,7 @@ class TransactionModal extends Component
                 }
 
                 Transaction::updateOrCreate(
-                    ['id' => $this->transactionId, 'shop_id' => $this->shop_id],
+                    ['id' => $this->transactionId, 'shop_id' => $shopId],
                     [
                         'user_id' => $userId,
                         'type' => 'transfer',
@@ -545,12 +539,12 @@ class TransactionModal extends Component
             // 2. 支出 / 收入模式
             else {
                 FinancialAccount::where('id', $this->fromAccountId)
-                    ->where('shop_id', $this->shop_id)
+                    ->where('shop_id', $shopId)
                     ->lockForUpdate()->firstOrFail();
 
                 if ($this->type === 'expense') {
                     Transaction::updateOrCreate(
-                        ['id' => $this->transactionId, 'shop_id' => $this->shop_id],
+                        ['id' => $this->transactionId, 'shop_id' => $shopId],
                         [
                             'user_id' => $userId,
                             'type' => 'expense',
@@ -565,7 +559,7 @@ class TransactionModal extends Component
                     );
                 } else { // income
                     Transaction::updateOrCreate(
-                        ['id' => $this->transactionId, 'shop_id' => $this->shop_id],
+                        ['id' => $this->transactionId, 'shop_id' => $shopId],
                         [
                             'user_id' => $userId,
                             'type' => 'income',
@@ -588,7 +582,7 @@ class TransactionModal extends Component
         try {
             $this->executeSaveProcedure();
         } catch (\Illuminate\Validation\ValidationException $e) {
-            throw $e; // 驗證錯誤交還給 Livewire 顯示在欄位上
+            throw $e;
         } catch (\Exception $e) {
             $this->showErrorAlert('操作錯誤', $e->getMessage());
             return;
@@ -691,8 +685,10 @@ class TransactionModal extends Component
         }
 
         try {
-            DB::transaction(function () use ($userId) {
-                $transaction = Transaction::where('shop_id', $this->shop_id)
+            $shopId = $this->currentShopId();  // 先取
+
+            DB::transaction(function () use ($userId, $shopId) {
+                $transaction = Transaction::where('shop_id', $shopId)
                     ->where('id', $this->transactionId)
                     ->lockForUpdate()
                     ->firstOrFail();

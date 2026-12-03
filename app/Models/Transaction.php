@@ -103,7 +103,7 @@ class Transaction extends Model
 	/**
      * 收支分類關聯
      *
-     * 註：關聯查詢會套用 Category 的 HasShop global scope（shop_id = 1），
+     * 註：關聯查詢會套用 Category 的 HasShop global scope（shop_id = 當前帳本），
      *     單帳本下等價；多帳本啟用時，需確認當前帳本一致。
      */
     public function category(): BelongsTo
@@ -114,7 +114,7 @@ class Transaction extends Model
     /**
      * 來源帳戶關聯
      *
-     * 註：關聯查詢會套用 FinancialAccount 的 HasShop global scope（shop_id = 1）。
+     * 註：關聯查詢會套用 FinancialAccount 的 HasShop global scope（shop_id = 當前帳本）。
      */
     public function fromAccount(): BelongsTo
     {
@@ -124,7 +124,7 @@ class Transaction extends Model
     /**
      * 目標帳戶關聯
      *
-     * 註：關聯查詢會套用 FinancialAccount 的 HasShop global scope（shop_id = 1）。
+     * 註：關聯查詢會套用 FinancialAccount 的 HasShop global scope（shop_id = 當前帳本）。
      */
     public function toAccount(): BelongsTo
     {
