@@ -149,7 +149,9 @@
 				class="w-10 h-10 rounded-full overflow-hidden border border-base-300 active:scale-95 transition-transform focus:outline-none focus:ring-2 focus:ring-teal-500/50 bg-base-200 flex items-center justify-center">
 			
 			@php
-				$avatarUrl = auth()->user()?->partner?->getAvatarUrl();
+				// 頭像已遷移至 users 表（原 partners.photo_path），直接從 User 取。
+				// 保留 partner 關聯作為過渡期 fallback，待 partners 表刪除後移除。
+				$avatarUrl = auth()->user()?->getAvatarUrl();
 			@endphp
 
 			@if($avatarUrl)
