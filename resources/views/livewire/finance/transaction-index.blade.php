@@ -88,26 +88,57 @@
             </div>
         </div>
 
-        <!-- 動態展開的進階篩選面板 -->
-        @if($showFilters)
-            <div class="mt-4 bg-base-200/50 p-5 rounded-2xl border border-base-200 shadow-sm grid grid-cols-1 sm:grid-cols-4 gap-4 transition-all duration-300 animate-fadeIn">
-                <x-select label="貨幣種類" wire:model.live="searchCurrency" placeholder="全部貨幣"
-                          :options="collect($currencies)->map(fn($info, $code) => ['id' => $code, 'name' => $info['name']])->toArray()"
-                          class="select-sm" inline />
+        {{-- 動態展開的進階篩選面板 --}}
+		@if($showFilters)
+			<div class="mt-4 bg-base-200/50 p-5 rounded-2xl border border-base-200 shadow-sm transition-all duration-300 animate-fadeIn">
 
-                <x-select label="資產帳戶" wire:model.live="searchAccountId" placeholder="全部帳戶"
-                          :options="$accounts->map(fn($a) => ['id' => $a->id, 'name' => $a->name.' ('.$a->currency.')'])->toArray()"
-                          class="select-sm" inline />
+				<div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
 
-                <x-select label="收支分類" wire:model.live="searchCategoryId" placeholder="全部分類"
-                          :options="$categories->map(fn($c) => ['id' => $c->id, 'name' => $c->name])->toArray()"
-                          class="select-sm" inline />
+					{{-- 1. 貨幣 --}}
+					<x-select label="貨幣種類" wire:model.live="searchCurrency" placeholder="全部貨幣"
+							  :options="collect($currencies)->map(fn($info, $code) => ['id' => $code, 'name' => $info['name']])->toArray()"
+							  class="select-sm" inline />
 
-                <x-select label="收支性質" wire:model.live="searchType" placeholder="全部性質"
-                          :options="[['id' => 'expense', 'name' => '純支出'], ['id' => 'income', 'name' => '純收入']]"
-                          class="select-sm" inline />
-            </div>
-        @endif
+					{{-- 2. 帳戶 --}}
+					<x-select label="資產帳戶" wire:model.live="searchAccountId" placeholder="全部帳戶"
+							  :options="$accounts->map(fn($a) => ['id' => $a->id, 'name' => $a->name.' ('.$a->currency.')'])->toArray()"
+							  class="select-sm" inline />
+
+					{{-- 3. 收支性質 --}}
+					<x-select label="收支性質" wire:model.live="searchType" placeholder="全部性質"
+							  :options="[['id' => 'expense', 'name' => '支出'], ['id' => 'income', 'name' => '收入']]"
+							  class="select-sm" inline />
+
+					{{-- 4. 收支分類：收支同列，子類全形空白縮排（不含假的分隔選項） --}}
+					<div class="form-control w-full">
+						@php
+							$parentByType = $categories->whereNull('parent_id')->sortBy('sort_order')->groupBy('type');
+							$childMap     = $categories->whereNotNull('parent_id')->groupBy('parent_id');
+
+							$groupedOptions = [];
+							foreach (['expense' => '支出', 'income' => '收入'] as $typeKey => $typeLabel) {
+								// 不用假選項；分組僅靠縮排與父類名稱辨識
+								foreach ($parentByType->get($typeKey, collect()) as $p) {
+									$groupedOptions[] = ['id' => $p->id, 'name' => $p->name];
+									foreach ($childMap->get($p->id, collect()) as $c) {
+										$groupedOptions[] = ['id' => $c->id, 'name' => '　　' . $c->name];
+									}
+								}
+							}
+						@endphp
+
+						<x-select
+							wire:model.live="searchCategoryId"
+							label="收支分類"
+							placeholder="全部分類"
+							:options="$groupedOptions"
+							class="select-sm"
+							inline
+						/>
+					</div>
+				</div>
+			</div>
+		@endif
     </div>
 
     {{-- 🎯 核心優化：使用 wire:loading.class 讓搜尋時列表自動呈現半透明過渡，提升科技感與流暢度 --}}
@@ -124,7 +155,7 @@
                 $isYearGroup = $dateMode === 'year';
             @endphp
             <div class="space-y-3">
-                <!-- 日期標頭 -->
+                {{-- 日期標頭 --}}
                 <div class="text-xs font-bold opacity-70 tracking-wider flex items-center gap-2 px-2">
                     <span class="w-1.5 h-1.5 rounded-full bg-teal-500/70"></span>
                     @if($isYearGroup)
@@ -139,7 +170,7 @@
                     @endif
                 </div>
 
-                <!-- 當天（或當月）交易卡片群組 -->
+                {{-- 當天（或當月）交易卡片群組 --}}
                 <div class="bg-base-100 rounded-2xl border border-base-200 shadow-sm divide-y divide-base-200/60 overflow-hidden">
                     @foreach($dayTransactions as $tx)
                         @php
@@ -247,13 +278,36 @@
                     @endforeach
                 </div>
             </div>
-        @empty
-            <div class="bg-base-100 rounded-2xl p-16 border border-dashed border-base-200 text-center opacity-60 text-sm">
-                <x-heroicon-o-document-magnifying-glass class="w-10 h-10 mx-auto mb-3 opacity-40" />
-                <p class="font-medium">{{ $dateDisplay }} 沒有符合篩選條件的紀錄</p>
-                <p class="text-xs opacity-60 mt-1">試試調整篩選條件或切換其他{{ $dateMode === 'year' ? '年份' : ($dateMode === 'day' ? '日期' : '月份') }}</p>
-            </div>
-        @endforelse
+		@empty
+			<div class="bg-base-100 rounded-2xl p-10 sm:p-14 border border-dashed border-base-200 text-center">
+				<x-heroicon-o-document-magnifying-glass class="w-10 h-10 mx-auto mb-3 text-base-content/30" />
+
+				<p class="font-medium text-base text-base-content/80">
+					{{ $dateDisplay }} 沒有符合篩選條件的紀錄
+				</p>
+
+				@if($searchCategoryId || $searchType || $searchAccountId || $searchCurrency || $search !== '')
+					<div class="mt-4 inline-block text-left text-xs text-base-content/60 bg-base-200/50 rounded-xl px-4 py-3 border border-base-200">
+						<p class="font-semibold mb-1.5 text-base-content/70">目前有套用篩選條件，請確認：</p>
+						<ul class="space-y-1 list-disc list-inside marker:text-base-content/40">
+							<li>「收支性質」與「收支分類」是否衝突（例如選了收入性質卻選支出分類）。</li>
+							<li>貨幣與帳戶幣別是否相符（例如選了人民幣又選了新台幣帳戶）。</li>
+							<li>也可能在當前的時間粒度內本來就沒有交易。</li>
+						</ul>
+					</div>
+
+					<div class="mt-4">
+						<x-button label="清除所有篩選" icon="o-x-mark"
+								  class="btn-sm btn-neutral song-interactive"
+								  wire:click="clearAllFilters" />
+					</div>
+				@else
+					<p class="text-xs text-base-content/50 mt-1">
+						試試調整篩選條件或切換其他{{ $dateMode === 'year' ? '年份' : ($dateMode === 'day' ? '日期' : '月份') }}
+					</p>
+				@endif
+			</div>
+		@endforelse
     </div>
 
     {{-- 底部統計資訊 --}}

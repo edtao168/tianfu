@@ -1,4 +1,4 @@
-{{-- resources/views/livewire/finance/partner-index.blade.php --}}
+{{-- resources/views/livewire/finance/user-index.blade.php --}}
 <div class="p-4 sm:p-6 max-w-7xl mx-auto space-y-6">
 
 	{{-- 頁頭操作區 --}}
@@ -6,7 +6,7 @@
 		<div>
 			<h1 class="text-lg font-bold tracking-wider text-base-content flex items-center gap-2">
 				<span class="w-1.5 h-4 rounded-full bg-teal-600"></span>
-				家庭成員管理
+				成員管理
 			</h1>
 			<p class="text-xs text-base-content/60 mt-1">點擊卡片任一處即可編輯</p>
 		</div>
@@ -18,48 +18,48 @@
 
 	{{-- 📇 卡片網格（統一版本，不分裝置） --}}
 	<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-		@forelse($partners as $partner)
+		@forelse($users as $user)
 			{{-- 整張卡片可點擊開啟編輯 (以 song-interactive 取代原本的 active:scale-[0.98]) --}}
 			<div 
 				class="group bg-base-200/50 rounded-2xl p-4 shadow-sm hover:shadow-md border border-transparent hover:border-base-300 transition-all duration-200 cursor-pointer song-interactive"
-				wire:click="openEdit({{ $partner->id }})"
+				wire:click="openEdit({{ $user->id }})"
 			>
 				{{-- 卡片內容 --}}
 				<div class="flex items-start gap-3">
 					{{-- 頭像 --}}
 					<div class="w-14 h-14 rounded-full border border-base-200 shadow-sm overflow-hidden flex-shrink-0 group-hover:border-teal-200 transition-colors">
 						<img 
-							src="{{ $partner->photo_path ? asset('storage/' . $partner->photo_path) : asset('me.jpg') }}" 
+							src="{{ $user->photo_path ? asset('storage/' . $user->photo_path) : asset('me.jpg') }}" 
 							class="w-full h-full object-cover" 
-							alt="{{ $partner->name }}"
+							alt="{{ $user->name }}"
 						/>
 					</div>
 
 					{{-- 主要資訊 --}}
 					<div class="flex-1 min-w-0 space-y-1">
 						<div class="flex items-center justify-between gap-2">
-							<span class="font-bold text-base text-base-content truncate">{{ $partner->name }}</span>
-							<span class="text-[10px] uppercase font-bold tracking-wider text-base-content/60 shrink-0">{{ $partner->role }}</span>
+							<span class="font-bold text-base text-base-content truncate">{{ $user->name }}</span>
+							<span class="text-[10px] uppercase font-bold tracking-wider text-base-content/60 shrink-0">{{ $user->role }}</span>
 						</div>
 						
-						<p class="text-xs text-base-content/60 truncate">{{ $partner->user?->email ?? '未綁定帳號' }}</p>
+						<p class="text-xs text-base-content/60 truncate">{{ $user->user?->email ?? '未綁定帳號' }}</p>
 						
 						{{-- 聯絡資訊標籤 --}}
 						<div class="flex flex-wrap gap-1.5 pt-1">
-							@if(!empty($partner->contacts['line']))
+							@if(!empty($user->contacts['line']))
 								<span class="inline-flex items-center gap-0.5 text-[10px] bg-sky-50 text-sky-600 px-2 py-0.5 rounded-full border border-sky-100/50">
 									<x-icon name="o-chat-bubble-left" class="w-3 h-3" />
 									Line
 								</span>
 							@endif
-							@if(!empty($partner->contacts['carrier_num']))
+							@if(!empty($user->contacts['carrier_num']))
 								<span class="inline-flex items-center gap-0.5 text-[10px] bg-amber-50 text-amber-600 px-2 py-0.5 rounded-full border border-amber-100/50">
 									<x-icon name="o-qr-code" class="w-3 h-3" />
 									載具
 								</span>
 							@endif
-							<span class="inline-flex items-center text-[10px] {{ $partner->is_active ? 'bg-teal-50 text-teal-600' : 'bg-rose-50 text-rose-500' }} px-2 py-0.5 rounded-full border {{ $partner->is_active ? 'border-teal-100/50' : 'border-rose-100/50' }}">
-								{{ $partner->is_active ? '● 啟用' : '● 凍結' }}
+							<span class="inline-flex items-center text-[10px] {{ $user->is_active ? 'bg-teal-50 text-teal-600' : 'bg-rose-50 text-rose-500' }} px-2 py-0.5 rounded-full border {{ $user->is_active ? 'border-teal-100/50' : 'border-rose-100/50' }}">
+								{{ $user->is_active ? '● 啟用' : '● 凍結' }}
 							</span>
 						</div>
 					</div>
@@ -70,8 +70,8 @@
 					<x-button 
 						icon="o-trash" 
 						class="btn-red song-interactive" 
-						wire:confirm="確定要將「{{ $partner->name }}」移出嗎？" 
-						wire:click.stop="delete({{ $partner->id }})" 
+						wire:confirm="確定要將「{{ $user->name }}」移出嗎？" 
+						wire:click.stop="delete({{ $user->id }})" 
 						tooltip="刪除成員"
 					/>
 				</div>
@@ -90,8 +90,8 @@
 
 	{{-- 📑 編輯抽屜（含底部共用按鈕） --}}
 	<x-drawer 
-		wire:model="partnerModal" 
-		title="{{ $editingPartner ? '修改家庭成員' : '新增家庭成員' }}" 
+		wire:model="userModal" 
+		title="{{ $editinguser ? '修改家庭成員' : '新增家庭成員' }}" 
 		right 
 		separator 
 		with-close-button 

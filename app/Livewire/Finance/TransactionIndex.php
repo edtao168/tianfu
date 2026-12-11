@@ -18,8 +18,6 @@ class TransactionIndex extends Component
 {
     use WithPagination, WithDateNavigation;
 
-    public int $shopId = 1;
-
     // UI 開關與篩選屬性
     public bool $showFilters = false;
     public ?string $searchCurrency = null;
@@ -33,7 +31,6 @@ class TransactionIndex extends Component
         // 預設月模式；gotoCurrentDate 依 dateMode 產生對應格式
         $this->dateMode = 'month';
         $this->gotoCurrentDate();
-        $this->shopId = (int) session('current_shop_id', 1);
     }
 
     #[On('refresh-data')]
@@ -72,7 +69,53 @@ class TransactionIndex extends Component
 
     public function getBaseCurrencyProperty()
     {
-        return Currency::where('shop_id', $this->shopId)->where('is_base', true)->first();
+        return Currency::where('is_base', true)->first();
+    }
+
+    /**
+     * 清除所有篩選條件（篩選面板四項 + 關鍵字搜尋）
+     */
+    public function clearAllFilters(): void
+    {
+        $this->searchCurrency   = null;
+        $this->searchAccountId  = null;
+        $this->searchCategoryId = null;
+        $this->searchType       = null;
+        $this->search           = '';
+        $this->resetPage();
+    }
+
+    /**
+     * 將聚合結果（每筆含 code 幣別、total 金額）逐筆轉為基準幣並累加。
+     *
+     * @param  \Illuminate\Support\Collection  $agg              聚合結果（含 code / total）
+     * @param  CurrencyService                 $service        幣別服務
+     * @param  bool                            $needsConversion 是否需轉幣（選帳戶時為 false）
+     * @return string 累加後的基準幣總額（4 位精度字串）
+     */
+    private function sumAggregatedToBase($agg, CurrencyService $service, bool $needsConversion): string
+    {
+        $total = '0.0000';
+
+        foreach ($agg as $row) {
+            $amount = (string) $row->total;
+
+            if ($needsConversion) {
+                $currency = $service->getCurrency($row->code);
+                if (!$currency) {
+                    continue;
+                }
+                $amountInBase = $currency->is_base
+                    ? $amount
+                    : $service->convertToBase($amount, $row->code);
+            } else {
+                $amountInBase = $amount;
+            }
+
+            $total = MoneyCalculator::add($total, $amountInBase, 4);
+        }
+
+        return $total;
     }
 
     /**
@@ -103,13 +146,22 @@ class TransactionIndex extends Component
         };
 
         $query = Transaction::query()
-            ->where('shop_id', $this->shopId)
             ->whereBetween('recorded_at', [$start, $end])
             ->with(['category', 'fromAccount', 'toAccount']);
 
         // ---------- 條件篩選 ----------
         if ($this->searchCategoryId) {
-            $query->where('category_id', $this->searchCategoryId);
+            // 選父類別時，連同其子類別的交易一併查出（分類僅兩層）
+            // 一次查詢取得子類 id；子類（無子）時 childIds 為空，僅查自身
+            $childIds = Category::where('parent_id', $this->searchCategoryId)
+                ->pluck('id')
+                ->all();
+
+            $categoryIds = empty($childIds)
+                ? [$this->searchCategoryId]
+                : array_values(array_unique([...$childIds, $this->searchCategoryId]));
+
+            $query->whereIn('category_id', $categoryIds);
         }
 
         if ($this->searchAccountId) {
@@ -141,43 +193,40 @@ class TransactionIndex extends Component
             });
         }
 
-        // ---------- 期間交易明細 ----------
+        // ---------- 期間交易明細（列表明細，保留完整載入） ----------
         $periodTransactions = (clone $query)->orderBy('recorded_at', 'desc')->get();
 
-        // 預先載入匯率表（避免 N+1）
+        // ---------- 收支彙總（SQL 聚合，降為幣別數） ----------
+        // 幣別與匯率已由 CurrencyService 內部快取
         $currencyService = app(CurrencyService::class);
-        $baseCode        = $currencyService->getBaseCurrencyCode();
 
-        $totalIncome     = '0.0000';
-        $totalExpense    = '0.0000';
-        $needsConversion = !$this->searchAccountId;
+        $needsConversion = !$this->searchAccountId; // 選帳戶：不轉幣，用原幣
 
-        foreach ($periodTransactions as $tx) {
-            $amount = (string) $tx->amount;
+        // 子查詢取幣別時，補上帳本隔離（與 HasShop 同源，不寫死）
+        $currentShopId = (int) (session('current_shop_id') ?? 1);
 
-            $code = $tx->currency
-                ?? $tx->fromAccount?->currency
-                ?? $tx->toAccount?->currency
-                ?? $baseCode;
+        // 收入：依 toAccount 幣別聚合（子查詢取幣別，避免 join 的欄位 ambiguous）
+        $incomeAgg = (clone $query)
+            ->where('transactions.type', 'income')
+            ->selectRaw('
+                (SELECT currency FROM financial_accounts WHERE id = transactions.to_account_id AND shop_id = ?) as code,
+                SUM(transactions.amount) as total
+            ', [$currentShopId])
+            ->groupBy('code')
+            ->get();
 
-            if ($needsConversion) {
-                $currency = $currencyService->getCurrency($code);
-                if (!$currency) {
-                    continue;
-                }
-                $amountInBase = $currency->is_base
-                    ? $amount
-                    : $currencyService->convertToBase($amount, $code);
-            } else {
-                $amountInBase = $amount;
-            }
+        // 支出：依 fromAccount 幣別聚合（子查詢取幣別）
+        $expenseAgg = (clone $query)
+            ->where('transactions.type', 'expense')
+            ->selectRaw('
+                (SELECT currency FROM financial_accounts WHERE id = transactions.from_account_id AND shop_id = ?) as code,
+                SUM(transactions.amount) as total
+            ', [$currentShopId])
+            ->groupBy('code')
+            ->get();
 
-            if ($tx->type === 'income') {
-                $totalIncome = MoneyCalculator::add($totalIncome, $amountInBase, 4);
-            } elseif ($tx->type === 'expense') {
-                $totalExpense = MoneyCalculator::add($totalExpense, $amountInBase, 4);
-            }
-        }
+        $totalIncome  = $this->sumAggregatedToBase($incomeAgg,  $currencyService, $needsConversion);
+        $totalExpense = $this->sumAggregatedToBase($expenseAgg, $currencyService, $needsConversion);
 
         // ---------- 分組策略（依模式不同） ----------
         // year  : 按「月」分組（Y-m），避免 365 個日期群組
@@ -188,13 +237,13 @@ class TransactionIndex extends Component
         });
 
         // ---------- 基礎選單與貨幣資料 ----------
-        $categories = Category::where('shop_id', $this->shopId)->get();
-        $accounts   = FinancialAccount::where('shop_id', $this->shopId)->where('is_active', true)->get();
+        $categories = Category::all();
+        $accounts   = FinancialAccount::where('is_active', true)->get();
 
-        $currenciesData = Currency::where('shop_id', $this->shopId)->get();
+        // 幣別走 CurrencyService 快取（僅 is_active；若下拉需含停用幣別，請改回 Currency::all()）
         $currencies = [];
-        foreach ($currenciesData as $c) {
-            $currencies[$c->code] = [
+        foreach ($currencyService->getAllCurrencies() as $code => $c) {
+            $currencies[$code] = [
                 'name'   => $c->name,
                 'symbol' => $c->symbol,
             ];
