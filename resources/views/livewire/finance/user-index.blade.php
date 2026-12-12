@@ -13,7 +13,7 @@
         <div class="flex items-center gap-2 w-full sm:w-auto">
             <x-input wire:model.live.debounce.400ms="search" icon="o-magnifying-glass" placeholder="搜尋姓名或信箱..." class="rounded-xl flex-1 sm:flex-initial" clearable />
             @if($isOwner)
-				<x-button label="新增用戶" icon="o-user-plus" class="btn-green song-interactive" wire:click="openCreate" />
+				<x-button label="新增成員" icon="o-user-plus" class="btn-green song-interactive" wire:click="openCreate" />
 			@endif
         </div>
     </div>
@@ -87,7 +87,7 @@
                         {{ $search !== '' ? '找不到符合的成員' : '還沒有家庭成員' }}
                     </p>
                     <p class="text-xs text-base-content/40 mt-1">
-                        {{ $search !== '' ? '試試其他關鍵字' : ($isOwner ? '點擊「新增用戶」開始新增' : '') }}
+                        {{ $search !== '' ? '試試其他關鍵字' : ($isOwner ? '點擊「新增成員」開始新增' : '') }}
                     </p>
                 </div>
             </div>
