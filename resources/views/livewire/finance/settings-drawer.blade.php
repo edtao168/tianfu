@@ -62,7 +62,7 @@
 				</div>
 			</div>
 			
-			{{-- 成員管理（改為個人資料） --}}
+			{{-- 成員管理 --}}
 			<a href="{{ route('finance.users') }}" 
 			   wire:click="close"
 			   class="flex w-full group items-center gap-4 px-4 py-3.5 rounded-xl hover:bg-base-200/60 transition-all duration-200 border border-transparent hover:border-base-200">
@@ -70,7 +70,7 @@
 					<x-heroicon-o-user class="w-5 h-5 text-white" />
 				</div>
 				<div class="flex-1 text-left">
-					<div class="font-semibold text-base-content">個人資料</div>
+					<div class="font-semibold text-base-content">成員管理</div>
 					<div class="text-xs opacity-60">姓名、頭像、聯絡方式</div>
 				</div>
 				<x-heroicon-o-chevron-right class="w-4 h-4 opacity-40 group-hover:opacity-80 transition-opacity" />
