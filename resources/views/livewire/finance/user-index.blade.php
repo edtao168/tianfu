@@ -140,7 +140,7 @@
                 <div class="flex-shrink-0 border-t border-base-200 pt-3 mt-3 flex justify-end gap-2">
 					<x-button label="關閉" wire:click="closeView" class="btn-light song-interactive" />
 					@if($isOwner && ($viewingUser->pivot->role ?? null) !== 'owner')
-						<x-button label="編輯資料" icon="o-pencil" wire:click="openEdit({{ $viewingUser->id }})" class="btn-green song-interactive" />
+						<x-button label="編輯" icon="o-pencil" wire:click="openEdit({{ $viewingUser->id }})" class="btn-green song-interactive" />
 					@endif
 				</div>
 							</div>
@@ -148,63 +148,62 @@
     </x-drawer>
 
     {{-- 新增 / 編輯抽屜 --}}
-    <x-drawer wire:model="userDrawer" title="{{ $editingUser ? '編輯成員資料' : '新增用戶' }}" right separator with-close-button class="w-full sm:w-11/12 md:w-1/2 lg:w-2/5 xl:w-1/3 bg-base-100">
-        <form wire:submit.prevent="save" class="flex flex-col h-full min-h-0">
+	<x-drawer wire:model="userDrawer" title="{{ $editingUser ? '編輯成員' : '新增成員' }}" right separator with-close-button class="w-full sm:w-11/12 md:w-1/2 lg:w-2/5 xl:w-1/3 bg-base-100">
+		<form wire:submit.prevent="save" class="flex flex-col min-h-0" style="height: 100%;">
 
-            {{-- 可捲動內容 --}}
-            <div class="flex-1 min-h-0 overflow-y-auto space-y-4 pr-1">
+			{{-- 可捲動內容 --}}
+			<div class="flex-1 min-h-0 overflow-y-auto space-y-4 pr-1 pb-2">
+				{{-- 初始密碼 --}}
+				@if($generatedPassword)
+					<div class="rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm">
+						<p class="font-semibold text-warning mb-1">初始密碼（僅顯示一次）</p>
+						<p class="font-mono text-lg tracking-wider">{{ $generatedPassword }}</p>
+						<p class="text-xs text-base-content/60 mt-1">請立即告知家人，關閉後不再顯示。</p>
+					</div>
+				@endif
 
-                {{-- 初始密碼顯示（僅新增成功後） --}}
-                @if($generatedPassword)
-                    <div class="rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm">
-                        <p class="font-semibold text-warning mb-1">初始密碼（僅顯示一次）</p>
-                        <p class="font-mono text-lg tracking-wider">{{ $generatedPassword }}</p>
-                        <p class="text-xs text-base-content/60 mt-1">請立即告知家人，關閉後不再顯示。</p>
-                    </div>
-                @endif
+				{{-- 頭像 --}}
+				<div class="flex justify-center py-2">
+					<div class="relative">
+						<div class="h-24 w-24 rounded-full border-2 border-base-300 overflow-hidden bg-base-100 shadow-inner">
+							@if ($photo)
+								<img src="{{ $photo->temporaryUrl() }}" class="h-full w-full object-cover" />
+							@elseif ($photo_path)
+								<img src="{{ asset('storage/' . $photo_path) }}" class="h-full w-full object-cover" />
+							@else
+								<div class="h-full w-full flex flex-col items-center justify-center text-base-content/40">
+									<x-icon name="o-camera" class="w-6 h-6 mb-0.5" />
+									<span class="text-[10px] font-medium">上傳頭像</span>
+								</div>
+							@endif
+						</div>
+						<input type="file" accept="image/*" class="absolute inset-0 opacity-0 cursor-pointer" wire:model="photo" />
+					</div>
+				</div>
 
-                {{-- 頭像 --}}
-                <div class="flex justify-center py-2">
-                    <div class="relative">
-                        <div class="h-24 w-24 rounded-full border-2 border-base-300 overflow-hidden bg-base-100 shadow-inner">
-                            @if ($photo)
-                                <img src="{{ $photo->temporaryUrl() }}" class="h-full w-full object-cover" />
-                            @elseif ($photo_path)
-                                <img src="{{ asset('storage/' . $photo_path) }}" class="h-full w-full object-cover" />
-                            @else
-                                <div class="h-full w-full flex flex-col items-center justify-center text-base-content/40">
-                                    <x-icon name="o-camera" class="w-6 h-6 mb-0.5" />
-                                    <span class="text-[10px] font-medium">上傳頭像</span>
-                                </div>
-                            @endif
-                        </div>
-                        <input type="file" accept="image/*" class="absolute inset-0 opacity-0 cursor-pointer" wire:model="photo" />
-                    </div>
-                </div>
+				<x-input label="姓名" wire:model="name" icon="o-user" required />
 
-                <x-input label="姓名" wire:model="name" icon="o-user" required />
+				@if($editingUser)
+					<x-input label="登入 Email（不可修改）" wire:model="email" icon="o-envelope" disabled />
+				@else
+					<x-input label="登入 Email" wire:model="email" type="email" icon="o-envelope" required />
+				@endif
 
-                @if($editingUser)
-                    <x-input label="登入 Email（不可修改）" wire:model="email" icon="o-envelope" disabled />
-                @else
-                    <x-input label="登入 Email" wire:model="email" type="email" icon="o-envelope" required />
-                @endif
+				<x-input label="聯絡電話" wire:model="phone" icon="o-phone" />
 
-                <x-input label="聯絡電話" wire:model="phone" icon="o-phone" />
+				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+					<x-input label="Line ID" wire:model="line_id" icon="o-chat-bubble-left-right" />
+					<x-input label="載具流水號" wire:model="carrier_num" placeholder="/ABC1234" icon="o-qr-code" />
+				</div>
+			</div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <x-input label="Line ID" wire:model="line_id" icon="o-chat-bubble-left-right" />
-                    <x-input label="載具流水號" wire:model="carrier_num" placeholder="/ABC1234" icon="o-qr-code" />
-                </div>
-            </div>
-
-            {{-- 固定頁腳 --}}
-            <div class="flex-shrink-0 border-t border-base-200 pt-4 mt-2 flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3">
+			{{-- 固定頁腳 --}}
+			<div class="flex-shrink-0 border-t border-base-200 pt-4 mt-2 flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 bg-base-100">
 				<x-button label="關閉" icon="o-arrow-left" class="btn-light song-interactive" wire:click="closeUserDrawer" type="button" />
 				@if(!$generatedPassword)
 					<x-button label="存檔" type="submit" icon="o-check" class="btn-green song-interactive" spinner="save" />
 				@endif
 			</div>
-        </form>
-    </x-drawer>
+		</form>
+	</x-drawer>
 </div>
