@@ -148,7 +148,7 @@
     </x-drawer>
 
     {{-- 新增 / 編輯modal --}}
-	<x-modal wire:model="userDrawer" title="{{ $editingUser ? '編輯成員' : '新增成員' }}" separator size="lg">
+	<x-modal wire:model="userModal" title="{{ $editingUser ? '編輯成員' : '新增成員' }}" separator size="lg">
 		<x-form wire:submit="save" class="flex flex-col h-full overflow-hidden">
 
 			{{-- 可捲動內容：給明確 max-h，手機 43dvh / 桌機 58dvh（同 recurring-index） --}}
@@ -200,7 +200,7 @@
 			{{-- 底部按鈕 --}}
 				<x-slot:actions>
 					<div class="grid grid-cols-2 gap-2 w-full">
-						<x-button label="關閉" icon="o-arrow-left" class="btn-light song-interactive" wire:click="closeUserDrawer" type="button" />
+						<x-button label="關閉" icon="o-arrow-left" class="btn-light song-interactive" wire:click="closeUserModal" type="button" />
 						@if(!$generatedPassword)
 							<x-button label="存檔" type="submit" icon="o-check" class="btn-green song-interactive" spinner="save" />
 						@endif

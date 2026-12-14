@@ -27,7 +27,7 @@ class UserIndex extends Component
     public ?User $viewingUser = null;
 
     // ---------- 新增 / 編輯抽屜 ----------
-    public bool $userDrawer = false;
+    public bool $userModal = false;
     public ?User $editingUser = null; // null=新增，非 null=編輯
 
     public ?string $name        = null;
@@ -89,7 +89,7 @@ class UserIndex extends Component
         $this->resetForm();
         $this->editingUser       = null;
         $this->generatedPassword = null;
-        $this->userDrawer        = true;
+        $this->userModal        = true;
     }
 
     // ---------- 編輯 ----------
@@ -117,12 +117,12 @@ class UserIndex extends Component
         $this->generatedPassword = null;
 
         $this->viewDrawer = false;
-        $this->userDrawer = true;
+        $this->userModal = true;
     }
 
-    public function closeUserDrawer(): void
+    public function closeUserModal(): void
     {
-        $this->userDrawer        = false;
+        $this->userModal        = false;
         $this->generatedPassword = null;
         $this->resetForm();
     }
@@ -187,7 +187,7 @@ class UserIndex extends Component
                 }
 
 				$this->showSuccess('成員資料已更新');
-                $this->userDrawer = false;
+                $this->userModal = false;
                 $this->resetForm();
                 return;
             }
