@@ -149,10 +149,10 @@
 
     {{-- 新增 / 編輯抽屜 --}}
 	<x-drawer wire:model="userDrawer" title="{{ $editingUser ? '編輯成員' : '新增成員' }}" right separator with-close-button class="w-full sm:w-11/12 md:w-1/2 lg:w-2/5 xl:w-1/3 bg-base-100">
-		<form wire:submit.prevent="save" class="flex flex-col min-h-0" style="height: 100%;">
+		<form wire:submit.prevent="save" class="flex flex-col h-full overflow-hidden">
 
-			{{-- 可捲動內容 --}}
-			<div class="flex-1 min-h-0 overflow-y-auto space-y-4 pr-1 pb-20">
+			{{-- 可捲動內容：給明確 max-h，手機 43dvh / 桌機 58dvh（同 recurring-index） --}}
+			<div class="overflow-y-auto flex-1 min-h-0 pr-1 space-y-4 pb-2 max-h-[43dvh] md:max-h-[58dvh] overscroll-contain">
 				{{-- 初始密碼 --}}
 				@if($generatedPassword)
 					<div class="rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm">
