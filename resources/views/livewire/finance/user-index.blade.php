@@ -152,7 +152,7 @@
 		<form wire:submit.prevent="save" class="flex flex-col min-h-0" style="height: 100%;">
 
 			{{-- 可捲動內容 --}}
-			<div class="flex-1 min-h-0 overflow-y-auto space-y-4 pr-1 pb-2">
+			<div class="flex-1 min-h-0 overflow-y-auto space-y-4 pr-1 pb-20">
 				{{-- 初始密碼 --}}
 				@if($generatedPassword)
 					<div class="rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm">
