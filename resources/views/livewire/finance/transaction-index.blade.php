@@ -26,7 +26,7 @@
                     </div>
                 </div>
 
-                <x-button label="篩選明細" icon="o-funnel" class=" song-interactive {{ $showFilters ? 'btn-neutral' : 'btn-purple border border-base-300' }}" wire:click="$toggle('showFilters')" />
+                <x-button label="篩選明細" icon="o-funnel" class="song-interactive {{ $showFilters ? 'btn-dark' : 'btn-purple' }}" wire:click="$toggle('showFilters')" />
             </div>
         </div>
 
@@ -54,9 +54,9 @@
                     <div class="join border border-base-300 rounded-lg overflow-hidden shadow-sm">
                         @foreach(['day' => '日', 'month' => '月', 'year' => '年'] as $mode => $label)
                             <button
-                                wire:click="$set('dateMode', '{{ $mode }}')"
-                                class="btn btn-xs join-item song-interactive {{ $dateMode === $mode ? 'btn-neutral' : 'btn-ghost' }}"
-                            >
+								wire:click="$set('dateMode', '{{ $mode }}')"
+								class="btn btn-xs join-item song-interactive {{ $dateMode === $mode ? 'btn-dark' : 'btn-light' }}"
+							>
                                 {{ $label }}
                             </button>
                         @endforeach
@@ -298,8 +298,8 @@
 
 					<div class="mt-4">
 						<x-button label="清除所有篩選" icon="o-x-mark"
-								  class="btn-sm btn-neutral song-interactive"
-								  wire:click="clearAllFilters" />
+							class="btn-sm btn-light song-interactive"
+							wire:click="clearAllFilters" />
 					</div>
 				@else
 					<p class="text-xs text-base-content/50 mt-1">

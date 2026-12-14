@@ -95,7 +95,7 @@
     </div>
 
     {{-- 詳情抽屜 --}}
-    <x-drawer wire:model="viewDrawer" title="成員詳情" right separator with-close-button class="w-full sm:w-11/12 md:w-1/2 lg:w-2/5 xl:w-1/3 bg-base-100">
+    <x-drawer wire:model="viewDrawer" title="成員詳情" right separator with-close-button class="w-full max-h-[43dvh] md:max-h-[58dvh] sm:w-11/12 md:w-1/2 lg:w-2/5 xl:w-1/3 bg-base-100">
         @if($viewingUser)
             <div class="flex flex-col h-full min-h-0">
 

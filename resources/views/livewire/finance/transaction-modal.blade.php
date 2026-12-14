@@ -203,7 +203,7 @@
                 {{-- 底部按鈕：主要記帳 Modal --}}
                 <x-slot:actions>
 					<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full">
-						<x-button label="範本" icon="o-clipboard-document-list" type="button" wire:click="openTemplateList" class="btn-sm rounded-xl bg-base-200 hover:bg-base-300 text-base-content song-interactive w-full" />
+						<x-button label="關閉" icon="o-x-mark" type="button" @click="$wire.showTransactionModal = false" class="btn-sm rounded-xl btn-light song-interactive w-full" />
 						@if(!$transactionId)
 							<x-button label="存為範本" type="button" wire:click="openTemplateModalFromTransaction" class="btn-sm rounded-xl btn-purple song-interactive w-full" />
 							<x-button label="再記一筆" type="button" wire:click="saveAndKeepOpen" class="btn-sm rounded-xl btn-green song-interactive w-full" spinner="saveAndKeepOpen" />
@@ -362,7 +362,7 @@
                 {{-- 底部按鈕：範本 Modal --}}
 				<x-slot:actions>
                     <div class="grid grid-cols-2 gap-2 w-full">
-                        <x-button label="取消" type="button" @click="$wire.showTemplateModal = false; $wire.resetTemplateForm()" class="btn-sm rounded-xl bg-base-200 hover:bg-base-300 text-base-content song-interactive" />
+                        <x-button label="取消" type="button" @click="$wire.showTemplateModal = false; $wire.resetTemplateForm()" icon="o-x-mark" class="btn-sm rounded-xl bg-base-200 hover:bg-base-300 text-base-content song-interactive" />
                         <x-button label="{{ $editingTemplateId ? '更新' : '儲存' }}" type="submit" class="btn-sm rounded-xl btn-green song-interactive" />
                     </div>
                 </x-slot:actions>
@@ -421,7 +421,7 @@
         
         <x-slot:actions>
             <div class="grid grid-cols-2 gap-2 w-full">
-                <x-button label="取消" type="button" @click="$wire.showTemplateListModal = false" class="btn-sm rounded-xl bg-base-200 hover:bg-base-300 text-base-content song-interactive" />
+                <x-button label="取消" type="button" @click="$wire.showTemplateListModal = false" icon="o-x-mark" class="btn-sm rounded-xl bg-base-200 hover:bg-base-300 text-base-content song-interactive" />
                 <x-button label="新增範本" type="button" wire:click="openTemplateModalFromList" class="btn-sm rounded-xl btn-green song-interactive" />
             </div>
         </x-slot:actions>

@@ -126,6 +126,14 @@ class UserIndex extends Component
         $this->generatedPassword = null;
         $this->resetForm();
     }
+	
+	public function updatedUserModal($value): void
+	{
+		if (!$value) {
+			$this->generatedPassword = null;
+			$this->resetForm();
+		}
+	}
 
     private function resetForm(): void
     {

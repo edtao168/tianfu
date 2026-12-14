@@ -6,7 +6,7 @@
 		backdrop-blur-md 
 		box-class="w-[96%] max-w-4xl p-0 border border-base-200 shadow-2xl rounded-t-3xl md:rounded-2xl overflow-hidden bg-base-100 text-base-content"
 	>
-		{{-- 表單結構：外層設定 --}}
+		{{-- 表單結構：外層設定(dvh=高度控制 --}}
 	    <div class="flex flex-col max-h-[75dvh] md:max-h-[85dvh]">
 
 			{{-- 頂部標題與統計資訊區 (固定不捲動) --}}
@@ -242,7 +242,7 @@
 			</div>
 
 			{{-- 底部按鈕 --}}
-			<div class="modal-action flex-shrink-0 flex flex-wrap items-center justify-between gap-2 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] m-0 border-t border-[var(--song-border)] bg-base-100">
+			<div class="modal-action p-3 m-0 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
 				<div class="flex items-center gap-2 flex-wrap">
 					@if($accountId)
 						<x-button label="帳戶修改" icon="o-pencil" class="btn-orange btn-sm song-interactive" 
@@ -258,7 +258,7 @@
 					@endif
 				</div>
 
-				<x-button label="關閉" @click="$wire.showModal = false" class="btn-light btn-sm song-interactive" />
+				<x-button label="關閉" @click="$wire.showModal = false" icon="o-x-mark" class="btn-light btn-sm song-interactive" />
 			</div>
 		</div>
 	</x-modal>
