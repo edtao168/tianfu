@@ -2,7 +2,7 @@
 <div class="p-6 max-w-xl mx-auto space-y-6">
     
     {{-- 頁頭區 --}}
-    <div class="flex justify-between items-center border-b border-base-300 pb-4">
+    <div class="flex justify-between items-center gap-3 border-b border-base-300 pb-4">
         <div>
             <h1 class="text-lg font-bold tracking-wider text-base-content flex items-center gap-2">
                 <span class="w-1.5 h-4 rounded-full bg-primary"></span>
@@ -10,6 +10,13 @@
             </h1>
             <p class="text-xs text-base-content/60 mt-1">遇到問題、有新想法，或想加入我們的社群討論？</p>
         </div>
+
+        <x-button
+            label="上一頁"
+            icon="o-arrow-left"
+            onclick="window.history.back()"
+            class="btn-sm bg-base-100 border-base-300 text-base-content hover:bg-base-200 song-interactive"
+        />
     </div>
 
     {{-- 社群導流區塊 --}}

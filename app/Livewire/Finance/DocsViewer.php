@@ -34,6 +34,6 @@ class DocsViewer extends Component
         return view('livewire.finance.docs-viewer', [
             'articles' => $articles,
             'renderedHtml' => $renderedHtml,
-        ])->layout('components.layouts.app');
+        ])->layout('layouts.app');
     }
 }

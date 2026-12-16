@@ -1,10 +1,18 @@
+{{-- resources/views/livewire/finance/docs-viewer.blade.php --}}
 <div class="space-y-4">
     <!-- 頁面標題 -->
-    <div class="flex items-center justify-between">
+    <div class="flex items-center justify-between gap-3">
         <h1 class="text-2xl font-bold flex items-center gap-2">
             <x-icon name="o-book-open" class="w-7 h-7 text-teal-500" />
             操作手冊
         </h1>
+
+        <x-button
+            label="上一頁"
+            icon="o-arrow-left"
+            onclick="window.history.back()"
+            class="btn-sm bg-base-100 border-base-300 text-base-content hover:bg-base-200 song-interactive"
+        />
     </div>
 
     <div class="grid grid-cols-12 gap-6">
