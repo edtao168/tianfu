@@ -187,11 +187,15 @@
 										}
 										
 										$shouldShowAccount = !$isTransfer && !$accountId && $accountName;
+										$currentUserId = (int) (auth()->id() ?? 0);
+										$canModifyTx = $currentUserId > 0 && ((int) ($tx['user_id'] ?? 0) === $currentUserId);
 									@endphp
 									
 									{{-- 單筆交易卡片 --}}
-									<div class="clickable-card card-{{ $typeTheme }} relative flex items-center py-3 px-4 transition-all duration-150 cursor-pointer group hover:bg-base-200/50 min-w-0"
-										 wire:click="$dispatch('open-transaction-modal', { transactionId: {{ $tx['id'] }} })">
+									<div class="card-{{ $typeTheme }} relative flex items-center py-3 px-4 transition-all duration-150 group min-w-0 {{ $canModifyTx ? 'clickable-card cursor-pointer hover:bg-base-200/50' : 'cursor-default' }}"
+										 @if($canModifyTx)
+											 wire:click="$dispatch('open-transaction-modal', { transactionId: {{ $tx['id'] }} })"
+										 @endif>
 										
 										<span class="account-left-bar absolute left-0 top-1 bottom-1 w-1 rounded-r-full z-10"></span>
 										
@@ -229,7 +233,7 @@
 											</div>
 										</div>
 									</div>
-								@endforeach
+																	@endforeach
 							</div>
 						</div>
 					@empty

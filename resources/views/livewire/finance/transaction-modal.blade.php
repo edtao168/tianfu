@@ -207,10 +207,10 @@
 						@if(!$transactionId)
 							<x-button label="存為範本" type="button" wire:click="openTemplateModalFromTransaction" class="btn-sm rounded-xl btn-purple song-interactive w-full" />
 							<x-button label="再記一筆" type="button" wire:click="saveAndKeepOpen" class="btn-sm rounded-xl btn-green song-interactive w-full" spinner="saveAndKeepOpen" />
-							<x-button label="儲存" type="submit" class="btn-sm rounded-xl btn-dark song-interactive w-full" spinner="saveTransaction" />
-						@else
-							<x-button label="刪除" type="button" wire:click="deleteTransaction" class="btn-sm rounded-xl btn-red song-interactive w-full" spinner="deleteTransaction" />
-							<x-button label="儲存" type="submit" class="btn-sm rounded-xl btn-green song-interactive w-full" spinner="saveTransaction" />
+							<x-button label="儲存" icon="o-plus" type="submit" class="btn-sm rounded-xl btn-dark song-interactive w-full" spinner="saveTransaction" />
+						@elseif($canModifyCurrentTransaction)
+							<x-button label="刪除" icon="o-trash" type="button" wire:click="deleteTransaction" class="btn-sm rounded-xl btn-red song-interactive w-full" spinner="deleteTransaction" />
+							<x-button label="儲存" icon="o-plus" type="submit" class="btn-sm rounded-xl btn-green song-interactive w-full" spinner="saveTransaction" />
 						@endif
 					</div>
 				</x-slot:actions>
@@ -362,8 +362,8 @@
                 {{-- 底部按鈕：範本 Modal --}}
 				<x-slot:actions>
                     <div class="grid grid-cols-2 gap-2 w-full">
-                        <x-button label="取消" type="button" @click="$wire.showTemplateModal = false; $wire.resetTemplateForm()" icon="o-x-mark" class="btn-sm rounded-xl bg-base-200 hover:bg-base-300 text-base-content song-interactive" />
-                        <x-button label="{{ $editingTemplateId ? '更新' : '儲存' }}" type="submit" class="btn-sm rounded-xl btn-green song-interactive" />
+                        <x-button label="取消" icon="o-x-mark" type="button" @click="$wire.showTemplateModal = false; $wire.resetTemplateForm()" icon="o-x-mark" class="btn-sm rounded-xl bg-base-200 hover:bg-base-300 text-base-content song-interactive" />
+                        <x-button label="{{ $editingTemplateId ? '更新' : '儲存' }}" icon="{{ $editingTemplateId ? 'o-pencil' : 'o-plus' }}" type="submit" class="btn-sm rounded-xl btn-green song-interactive" />
                     </div>
                 </x-slot:actions>
             </x-form>

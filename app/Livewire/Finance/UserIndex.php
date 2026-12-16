@@ -152,7 +152,7 @@ class UserIndex extends Component
         }
 
         $isEdit = $this->editingUser !== null;
-        $ignoreId = $this->editingUser?->id ?? 'NULL';
+        //$ignoreId = $this->editingUser?->id ?? 'NULL';
 
         $rules = [
             'name'  => 'required|string|max:255',
@@ -268,7 +268,7 @@ class UserIndex extends Component
                            ->orWhere('users.email', 'like', $term);
                     });
                 })
-                ->orderByRaw("FIELD(shop_user.role, 'owner', 'admin', 'member')")
+                ->orderByRaw("FIELD(shop_user.role, 'owner', 'member')")
                 ->orderBy('users.name')
                 ->get()
             : collect();

@@ -7,6 +7,7 @@ use Livewire\WithPagination;
 use App\Models\TransactionTemplate;
 use App\Models\FinancialAccount;
 use App\Models\Category;
+use App\Models\Shop;
 use App\Traits\WithAlert;
 use Illuminate\Support\Facades\Auth;
 
@@ -59,6 +60,19 @@ class RecurringIndex extends Component
     {
         return (int) (session('current_shop_id') ?? 1);
     }
+	
+	/**
+	 * 檢查目前登入者是否為目前租戶的 owner
+	 */
+	private function isOwner(): bool
+	{
+		return Shop::where('id', $this->currentShopId())
+			->whereHas('users', function ($q) {
+				$q->where('users.id', Auth::id())
+				  ->where('shop_user.role', 'owner');
+			})
+			->exists();
+	}
 
     public function updatedType($value)
     {
@@ -77,6 +91,11 @@ class RecurringIndex extends Component
 
     public function openCreateModal()
     {
+		if (!$this->isOwner()) {
+			$this->showErrorAlert('權限不足', '只有帳本擁有者可以新增定期收支');
+			return;
+		}
+	
         $this->reset([
             'editingId', 'name', 'type', 'fromAccountId', 'toAccountId',
             'categoryId', 'amount', 'interval', 'endDate', 'memo', 'isActive'
@@ -106,7 +125,12 @@ class RecurringIndex extends Component
 
     public function edit($id)
     {
-        $item = TransactionTemplate::recurring()
+        if (!$this->isOwner()) {
+			$this->showErrorAlert('權限不足', '只有帳本擁有者可以編輯定期收支');
+			return;
+		}
+	
+		$item = TransactionTemplate::recurring()
             ->where('shop_id', $this->currentShopId())
             ->findOrFail($id);
 
@@ -129,7 +153,12 @@ class RecurringIndex extends Component
 
     public function save()
     {
-        $this->validate();
+        if (!$this->isOwner()) {
+			$this->showErrorAlert('權限不足', '只有帳本擁有者可以儲存定期收支');
+			return;
+		}
+	
+		$this->validate();
 
         $userId = Auth::id();
         if (!$userId) {
@@ -171,6 +200,11 @@ class RecurringIndex extends Component
 
     public function delete($id)
     {
+		if (!$this->isOwner()) {
+			$this->showErrorAlert('權限不足', '只有帳本擁有者可以刪除定期收支');
+			return;
+		}
+	
         $item = TransactionTemplate::recurring()
             ->where('shop_id', $this->currentShopId())
             ->findOrFail($id);
@@ -230,6 +264,7 @@ class RecurringIndex extends Component
 
         return view('livewire.finance.recurring-index', [
             'items' => $items,
+			'isOwner' => $this->isOwner(),
         ])->layout('components.layouts.app'); // 依照你的系統 Layout 調整
     }
 }

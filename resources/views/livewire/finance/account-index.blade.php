@@ -236,7 +236,7 @@
 				@endif
 				
 				@if($autoRefresh)
-					{{-- P0-1：輪詢方法由 refreshTotalAssets 改為 refreshData --}}
+					{{-- 輪詢方法由 refreshTotalAssets 改為 refreshData --}}
 					<div wire:poll.visible.30s="refreshData" class="hidden"></div>
 				@endif
 			</div>
@@ -252,7 +252,9 @@
             <p class="text-sm opacity-70 mt-1">即時追蹤您的多幣別資產配置與資金流向</p>
         </div>
         <div class="flex items-center gap-3">
-            <x-button label="新增帳戶" icon="o-plus" class="btn-purple song-interactive" wire:click="openCreateModal" />
+            @if($isOwner)
+				<x-button label="新增帳戶" icon="o-plus" class="btn-purple song-interactive" wire:click="openCreateModal" />
+			@endif
             <x-button label="記一筆" icon="o-pencil-square" class="btn-dark song-interactive text-white" wire:click="$dispatch('open-transaction-modal')" />
         </div>
     </div>
@@ -438,8 +440,8 @@
 			{{-- 操作按鈕：固定於 Modal 底部，不被捲動 --}}
 			<x-slot:actions>
 				<div class="grid grid-cols-2 gap-2 w-full pt-3 border-t border-base-300/60">
-					<x-button label="取消" type="button" wire:click="$set('showAccountModal', false)" class="btn-light btn-sm opacity-80 song-interactive" />
-					<x-button label="確認儲存" type="submit" class="btn-dark btn-sm song-interactive text-white" spinner="saveAccount" />
+					<x-button label="取消" icon="o-x-mark" type="button" wire:click="$set('showAccountModal', false)" class="btn-light btn-sm opacity-80 song-interactive" />
+					<x-button label="儲存" icon="o-plus" type="submit" class="btn-dark btn-sm song-interactive text-white" spinner="saveAccount" />
 				</div>
 			</x-slot:actions>
 		</x-form>

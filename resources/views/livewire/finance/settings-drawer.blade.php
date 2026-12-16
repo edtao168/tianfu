@@ -1,4 +1,4 @@
-<!-- filepath: resources/views/livewire/finance/settings-drawer.blade.php -->
+{{-- resources/views/livewire/finance/settings-drawer.blade.php --}}
 <div>
     <x-drawer wire:model="isOpen" title="系統設置" subtitle="帳戶與偏好設定" right class="w-11/12 max-w-[380px] bg-stone-50/95 backdrop-blur-xl">
         {{-- Header 內容在 Mary UI 已經透過 title / subtitle 自動產生，若要加自訂圖示可用 slot --}}
@@ -23,13 +23,13 @@
 							@click="setTheme('dark')"
 							:class="theme === 'dark' ? 'bg-base-100 text-teal-600 dark:text-teal-400 shadow-sm font-bold' : 'opacity-70 hover:opacity-100'"
 							class="py-1.5 text-xs rounded-lg transition-all duration-200 song-interactive">
-						玄英黑
+						玄英
 					</button>
 					<button type="button" 
 							@click="setTheme('light')"
 							:class="theme === 'light' ? 'bg-base-100 text-teal-600 dark:text-teal-400 shadow-sm font-bold' : 'opacity-70 hover:opacity-100'"
 							class="py-1.5 text-xs rounded-lg transition-all duration-200 song-interactive">
-						霜華白
+						霜華
 					</button>
 				</div>
 			</div>
@@ -72,6 +72,20 @@
 				<div class="flex-1 text-left">
 					<div class="font-semibold text-base-content">成員管理</div>
 					<div class="text-xs opacity-60">姓名、頭像、聯絡方式</div>
+				</div>
+				<x-heroicon-o-chevron-right class="w-4 h-4 opacity-40 group-hover:opacity-80 transition-opacity" />
+			</a>
+
+			{{-- 修改密碼 --}}
+			<a href="{{ route('password.change') }}"
+			   wire:click="close"
+			   class="flex w-full group items-center gap-4 px-4 py-3.5 rounded-xl hover:bg-base-200/60 transition-all duration-200 border border-transparent hover:border-base-200">
+				<div class="w-11 h-11 rounded-xl bg-gradient-to-br from-slate-500 to-zinc-700 flex items-center justify-center shadow-sm group-hover:shadow-md transition-shadow">
+					<x-heroicon-o-key class="w-5 h-5 text-white" />
+				</div>
+				<div class="flex-1 text-left">
+					<div class="font-semibold text-base-content">修改密碼</div>
+					<div class="text-xs opacity-60">更新目前帳號登入密碼</div>
 				</div>
 				<x-heroicon-o-chevron-right class="w-4 h-4 opacity-40 group-hover:opacity-80 transition-opacity" />
 			</a>

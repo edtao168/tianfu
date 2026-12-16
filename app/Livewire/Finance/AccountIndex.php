@@ -53,6 +53,19 @@ class AccountIndex extends Component
 		$this->checkPendingRecurringNotices();
     }
 	
+	/**
+	 * 檢查目前使用者是否為目前商店的擁有者
+	 */
+	private function isOwner(): bool
+	{
+		return Shop::where('id', $this->currentShopId)
+			->whereHas('users', function ($q) {
+				$q->where('users.id', auth()->id())
+				  ->where('shop_user.role', 'owner');
+			})
+			->exists();
+	}
+
     public function checkPendingRecurringNotices()
     {
         $cacheKey = 'pending_recurring_notice_' . $this->currentShopId;
@@ -477,13 +490,21 @@ class AccountIndex extends Component
     
     public function openCreateModal()
     {
-        $this->resetForm();
+        if (!$this->isOwner()) {
+			$this->dispatch('notify', message: '權限不足：只有帳本擁有者可以新增帳戶', type: 'error');
+			return;
+		}
+		$this->resetForm();
         $this->showAccountModal = true;
     }
     
     #[On('edit-account-from-transactions')]
     public function editAccount($accountId = null)
     {
+		if (!$this->isOwner()) {
+			$this->dispatch('notify', message: '權限不足：只有帳本擁有者可以編輯帳戶', type: 'error');
+			return;
+		}
 		if (!$accountId) {
             return;
         }
@@ -500,7 +521,11 @@ class AccountIndex extends Component
     
     public function saveAccount()
     {
-        // P2-7：以 Rule::exists 帶 shop_id 限制，合併驗證與查詢，錯誤訊息更精準。
+        if (!$this->isOwner()) {
+			$this->dispatch('notify', message: '權限不足：只有帳本擁有者可以儲存帳戶', type: 'error');
+			return;
+		}
+		// 以 Rule::exists 帶 shop_id 限制，合併驗證與查詢，錯誤訊息更精準。
         // 註：shop_id 實為 ledger_id（帳本）。
         $this->validate([
             'accountName' => 'required|string|max:255',
@@ -557,7 +582,12 @@ class AccountIndex extends Component
     
     public function deleteAccount($id)
     {
-        $account = FinancialAccount::findOrFail($id);
+        if (!$this->isOwner()) {
+			$this->dispatch('notify', message: '權限不足：只有帳本擁有者可以刪除帳戶', type: 'error');
+			return;
+		}
+	
+		$account = FinancialAccount::findOrFail($id);
         
         // 以 closure 包住兩個 orWhere 條件，避免 global scope 的 where('shop_id', ...)
 		// 因 OR 優先序而只約束其中一支。
@@ -654,6 +684,7 @@ class AccountIndex extends Component
 			'accountTypeOptions'  => $accountTypeOptions,
 			'availableCurrencies' => $this->availableCurrencies,
 			'baseCurrencySymbol'  => $this->baseCurrencySymbol,
+			'isOwner'             => $this->isOwner(),
 		])->layout('layouts.app');
 	}
 }

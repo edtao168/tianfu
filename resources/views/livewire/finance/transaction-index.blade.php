@@ -5,7 +5,7 @@
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
                 <div class="hidden sm:block">
-                    <h1 class="text-2xl font-bold text-base-content tracking-wide">記帳流水明細</h1>
+                    <h1 class="text-2xl font-bold text-base-content tracking-wide">📄 記帳流水明細</h1>
                     <p class="text-sm opacity-70 mt-1">支出是撬動未來的槓桿，負債是抵禦通膨的盾牌，收入是維持生存的戰果。</p>
                 </div>
             </div>
@@ -238,43 +238,47 @@
                             }
 
                             $shouldShowAccount = !$isTransfer && $acc;
+							$currentUserId = (int) (auth()->id() ?? 0);
+							$canModifyTx = $currentUserId > 0 && ((int) $tx->user_id === $currentUserId);
                         @endphp
 
-                        <div class="clickable-card card-{{ $typeTheme }} relative flex items-center py-3 px-4 transition-all duration-150 cursor-pointer group hover:bg-base-200/50 min-w-0"
-                             wire:click="$dispatch('open-transaction-modal', { transactionId: {{ $tx->id }} })">
-                            <span class="account-left-bar absolute left-0 top-1 bottom-1 w-1 rounded-r-full z-10"></span>
+                        <div class="card-{{ $typeTheme }} relative flex items-center py-3 px-4 transition-all duration-150 group min-w-0 {{ $canModifyTx ? 'clickable-card cursor-pointer hover:bg-base-200/50' : 'cursor-default' }}"
+							 @if($canModifyTx)
+								 wire:click="$dispatch('open-transaction-modal', { transactionId: {{ $tx->id }} })"
+							 @endif>
+							<span class="account-left-bar absolute left-0 top-1 bottom-1 w-1 rounded-r-full z-10"></span>
 
-                            <div class="rounded-xl p-2.5 flex-shrink-0 {{ $bgColor }}">
-                                <x-dynamic-component :component="$iconName" class="w-5 h-5 {{ $iconColor }}" />
-                            </div>
+							<div class="rounded-xl p-2.5 flex-shrink-0 {{ $bgColor }}">
+								<x-dynamic-component :component="$iconName" class="w-5 h-5 {{ $iconColor }}" />
+							</div>
 
-                            <div class="flex-1 min-w-0 ml-3 md:ml-4">
-                                <div class="flex items-center gap-2">
-                                    <div class="flex items-center gap-2 min-w-0 flex-1">
-                                        <span class="text-base font-semibold text-base-content {{ $isTransfer ? 'truncate min-w-0' : 'flex-shrink-0' }}"
-                                              title="{{ $displayTitle }}">
-                                            {{ $displayTitle }}
-                                        </span>
+							<div class="flex-1 min-w-0 ml-3 md:ml-4">
+								<div class="flex items-center gap-2">
+									<div class="flex items-center gap-2 min-w-0 flex-1">
+										<span class="text-base font-semibold text-base-content {{ $isTransfer ? 'truncate min-w-0' : 'flex-shrink-0' }}"
+											  title="{{ $displayTitle }}">
+											{{ $displayTitle }}
+										</span>
 
-                                        @if($shouldShowAccount)
-                                            <span class="text-sm opacity-60 font-normal truncate min-w-0 flex-1">
-                                                {{ $acc->name }}
-                                            </span>
-                                        @endif
-                                    </div>
+										@if($shouldShowAccount)
+											<span class="text-sm opacity-60 font-normal truncate min-w-0 flex-1">
+												{{ $acc->name }}
+											</span>
+										@endif
+									</div>
 
-                                    <span class="font-mono font-bold text-base {{ $amountClass }} flex-shrink-0">
-                                        <span class="font-normal opacity-50 text-sm">{{ $currencySymbol }}</span>
-                                        {{ $amountPrefix }}{{ number_format((float)$tx->amount, 2) }}
-                                    </span>
-                                </div>
-                                <div class="mt-0.5">
-                                    <span class="text-sm opacity-60 block truncate min-w-0 {{ $tx->memo ? '' : 'italic' }}">
-                                        {{ $tx->memo ?: '無備註' }}
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
+									<span class="font-mono font-bold text-base {{ $amountClass }} flex-shrink-0">
+										<span class="font-normal opacity-50 text-sm">{{ $currencySymbol }}</span>
+										{{ $amountPrefix }}{{ number_format((float)$tx->amount, 2) }}
+									</span>
+								</div>
+								<div class="mt-0.5">
+									<span class="text-sm opacity-60 block truncate min-w-0 {{ $tx->memo ? '' : 'italic' }}">
+										{{ $tx->memo ?: '無備註' }}
+									</span>
+								</div>
+							</div>
+						</div>
                     @endforeach
                 </div>
             </div>

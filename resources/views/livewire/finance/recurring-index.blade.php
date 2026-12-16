@@ -1,4 +1,4 @@
-{{-- resources/views/livewire/recuring-index.blade.php --}}
+{{-- resources/views/livewire/recurring-index.blade.php --}}
 <div class="max-w-5xl mx-auto px-4 pt-20 pb-28 sm:p-6 space-y-6">
     {{-- 頂部標題與新增按鈕 --}}
     <div class="flex items-center justify-between">
@@ -6,7 +6,9 @@
             <h1 class="text-2xl font-bold tracking-tight text-base-content">定期收支管理</h1>
             <p class="text-sm text-base-content/60 mt-1">管理地價稅、牌照稅、固定房租或定期轉帳等週期性排程項目。</p>
         </div>
-        <x-button label="新增定期項目" icon="o-plus" wire:click="openCreateModal" class="btn-green song-interactive" />
+		@if($isOwner)
+			<x-button label="新增定期項目" icon="o-plus" wire:click="openCreateModal" class="btn-green song-interactive" />
+		@endif
     </div>
 
 	{{-- 列表（響應式卡片 grid） --}}
@@ -37,7 +39,7 @@
                 };
             @endphp
 
-			<div wire:click="edit({{ $item->id }})" 
+			<div @if($isOwner) wire:click="edit({{ $item->id }})" @endif
                  class="clickable-card bg-base-100 rounded-2xl border border-base-300 shadow-sm p-4 sm:p-5 transition-colors hover:bg-base-200/30 cursor-pointer group">
                 {{-- 第一列：名稱 + 狀態 + 操作 --}}
                 <div class="flex items-start justify-between gap-3 mb-3">
@@ -57,8 +59,10 @@
                     </div>
                     <div class="flex items-center gap-1 shrink-0" @click.stop>
                         {{-- 點擊右側獨立按鈕時加上 @click.stop 避免事件冒泡觸發兩次編輯 --}}
-                        <x-button icon="o-pencil" wire:click="edit({{ $item->id }})" class="btn-sm btn-ghost song-interactive" title="編輯" />
-                        <x-button icon="o-trash" wire:click="delete({{ $item->id }})" wire:confirm="確定要刪除這個定期項目嗎？" class="btn-sm btn-ghost text-error song-interactive" title="🗑️ 刪除" />
+						@if($isOwner) 
+							<x-button icon="o-pencil" wire:click="edit({{ $item->id }})" class="btn-sm btn-ghost song-interactive" title="編輯" />
+							<x-button icon="o-trash" wire:click="delete({{ $item->id }})" wire:confirm="確定要刪除這個定期項目嗎？" class="btn-sm btn-ghost text-error song-interactive" title="🗑️ 刪除" />
+						@endif
                     </div>
                 </div>
 

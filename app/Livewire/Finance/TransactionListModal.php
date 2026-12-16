@@ -397,6 +397,7 @@ class TransactionListModal extends Component
 
 			$formattedList[] = [
 				'id'                  => $tx->id,
+				'user_id'             => $tx->user_id,
 				'type'                => $tx->type,
 				'amount'              => $tx->amount,
 				'recorded_at'         => $tx->recorded_at,

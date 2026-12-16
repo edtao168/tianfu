@@ -2,6 +2,7 @@
 // routes/web.php
 
 use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Livewire\Auth\ChangePassword;
 use App\Livewire\Auth\ForgotPassword;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
@@ -62,4 +63,5 @@ Route::middleware(['auth'])->group(function () {
 	Route::get('/finance/users', UserIndex::class)->name('finance.users');
 	Route::get('/finance/currencies', CurrencyIndex::class)->name('finance.currencies');
 	Route::get('/finance/recurring', RecurringIndex::class)->name('finance.recurring');
+	Route::get('/finance/password', ChangePassword::class)->name('password.change');
 });

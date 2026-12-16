@@ -30,6 +30,7 @@ class TransactionModal extends Component
     public ?string $categoryPickerReturnTo = null;
 
     public ?int $transactionId = null;
+    public bool $canModifyCurrentTransaction = true;
     public string $type = 'expense';
     public ?int $fromAccountId = null;
     public ?int $toAccountId = null;
@@ -73,6 +74,19 @@ class TransactionModal extends Component
         return (int) (session('current_shop_id') ?? 1);
     }
 
+    /**
+     * 檢查目前登入者是否為該交易的建立者（owner 亦不豁免）。
+     */
+    private function isTransactionCreator(Transaction $transaction, ?int $userId = null): bool
+    {
+        $currentUserId = $userId ?? Auth::id();
+        if (!$currentUserId) {
+            return false;
+        }
+
+        return (int) $transaction->user_id === (int) $currentUserId;
+    }
+
     public function onDateChanged(): void
     {
         $timePart = strlen($this->recordedAt) >= 16
@@ -89,6 +103,13 @@ class TransactionModal extends Component
         $this->showTemplateList = false;
 
         if ($transactionId) {
+            $userId = Auth::id();
+            if (!$userId) {
+                $this->showErrorAlert('權限不足', '請先登入系統');
+                $this->showTransactionModal = false;
+                return;
+            }
+
             $transaction = Transaction::where('shop_id', $this->currentShopId())
                 ->find($transactionId);
 
@@ -98,6 +119,14 @@ class TransactionModal extends Component
                 return;
             }
 
+            if (!$this->isTransactionCreator($transaction, (int) $userId)) {
+                $this->canModifyCurrentTransaction = false;
+                $this->showErrorAlert('權限不足', '您只能修改或刪除自己建立的交易');
+                $this->showTransactionModal = false;
+                return;
+            }
+
+            $this->canModifyCurrentTransaction = true;
             $this->transactionId = $transaction->id;
             $this->type = $transaction->type;
 
@@ -121,6 +150,7 @@ class TransactionModal extends Component
             $this->memo = $transaction->memo ?? '';
             $this->existingPhotoPath = $transaction->photo_path;
         } else {
+            $this->canModifyCurrentTransaction = true;
             $now = now('Asia/Taipei');
             $this->currentDate = $now->format('Y-m-d');
             $this->recordedAt = $now->format('Y-m-d\TH:i');
@@ -287,6 +317,7 @@ class TransactionModal extends Component
     private function resetForm()
     {
         $this->transactionId = null;
+        $this->canModifyCurrentTransaction = true;
         $this->amount = '';
         $this->photo = null;
         $this->existingPhotoPath = null;
@@ -476,6 +507,11 @@ class TransactionModal extends Component
         $shopId = $this->currentShopId();
 
         DB::transaction(function () use ($userId, $finalPhotoPath, $shopId) {
+            // 編輯模式：先確認只能改自己的交易
+            if ($this->transactionId) {
+                $this->assertCanModifyTransaction($this->transactionId, $shopId, (int) $userId);
+            }
+
             // 1. 轉帳模式
             if ($this->type === 'transfer') {
                 $fromAccount = FinancialAccount::where('id', $this->fromAccountId)
@@ -671,6 +707,22 @@ class TransactionModal extends Component
         $this->toAccountId = $temp;
     }
 
+    private function assertCanModifyTransaction(int $transactionId, int $shopId, int $userId): void
+    {
+        $transaction = Transaction::where('shop_id', $shopId)
+            ->where('id', $transactionId)
+            ->lockForUpdate()
+            ->first();
+
+        if (!$transaction) {
+            throw new \Exception('交易記錄不存在');
+        }
+
+        if (!$this->isTransactionCreator($transaction, $userId)) {
+            throw new \Exception('您只能修改自己建立的交易');
+        }
+    }
+
     public function deleteTransaction()
     {
         $userId = Auth::id();
@@ -692,6 +744,10 @@ class TransactionModal extends Component
                     ->where('id', $this->transactionId)
                     ->lockForUpdate()
                     ->firstOrFail();
+
+                if (!$this->isTransactionCreator($transaction, (int) $userId)) {
+                    throw new \Exception('您只能刪除自己建立的交易');
+                }
 
                 if ($transaction->photo_path) {
                     Storage::disk('public')->delete($transaction->photo_path);
