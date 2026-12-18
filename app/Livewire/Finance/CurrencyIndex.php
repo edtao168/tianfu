@@ -237,7 +237,12 @@ class CurrencyIndex extends Component
         }
     }
 
-    public function delete($id)
+	// 註（多帳本待辦）：CurrencyService 目前於建構時讀 session('current_shop_id')，
+	// 並於 setShopId 時回寫 session（CurrencyService.php:209，紅線不動）。
+	// 若未來 CurrencyService 被 singleton 化，多帳本切換時其 shopId 可能 stale，
+	// 需確認生命週期（見 CurrencyService.php:19 註解）。
+	// 本頁已移除頁內 switchShop，currentShopId 於 mount 後固定，暫無此問題。
+	public function delete($id)
     {
         if (!$this->isOwner()) {
             session()->flash('error', '❌ 權限不足：只有帳本擁有者可以刪除幣別');
@@ -254,7 +259,13 @@ class CurrencyIndex extends Component
             }
 
             // 檢查是否被帳戶使用
-            $accountCount = $currency->financialAccounts()->count();
+            // 帳本隔離：FinancialAccount 已套 HasShop global scope（shop_id = 當前帳本），
+            // 此處再顯式 where('shop_id', currentShopId) 為防禦性保底：
+            // 若 session 與元件 currentShopId 不同步，可避免跨帳本計數誤判。
+            // 單帳本下與 global scope 等價（重複條件但正確）。
+            $accountCount = $currency->financialAccounts()
+                ->where('shop_id', $this->currentShopId)
+                ->count();
             if ($accountCount > 0) {
                 session()->flash('error', "❌ 有 {$accountCount} 個財務帳戶正在使用此幣別，無法刪除！");
                 return;
