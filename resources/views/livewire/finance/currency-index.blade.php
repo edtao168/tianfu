@@ -1,7 +1,7 @@
 {{-- resources/views/livewire/finance/currency-index.blade.php --}}
 
 <div class="p-4 sm:p-6 max-w-7xl mx-auto space-y-4 sm:space-y-6">
-    
+
     {{-- ============================================================ --}}
     {{-- 1. 頁面標題列 --}}
     {{-- ============================================================ --}}
@@ -10,39 +10,22 @@
             <h1 class="text-xl sm:text-2xl font-bold text-base-content">💱 匯率設定</h1>
             <p class="text-xs sm:text-sm text-base-content/70 mt-0.5 sm:mt-1">管理多幣別與換算本幣，所有統計報表將以本幣貨幣顯示</p>
         </div>
-		@if($isOwner)
-			<div class="flex items-center gap-2 sm:gap-3">
-				<x-button 
-					label="新增幣別" 
-					icon="o-plus" 
-					class="btn-green btn-sm sm:btn-md w-full sm:w-auto song-interactive" 
-					wire:click="create" 
-				/>
-			</div>
-		@endif
+        @if($isOwner)
+            <div class="flex items-center gap-2 sm:gap-3">
+                <x-button
+                    label="新增幣別"
+                    icon="o-plus"
+                    class="btn-green btn-sm sm:btn-md w-full sm:w-auto song-interactive"
+                    wire:click="create"
+                />
+            </div>
+        @endif
     </div>
 
-    {{-- ============================================================ --}}
-    {{-- 2. 帳本切換器（多帳本時顯示） --}}
-    {{-- ============================================================ --}}
-    @if($shops->count() > 1)
-        <div class="flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3 p-3 sm:p-4 bg-base-200/80 rounded-xl border border-base-200">
-            <span class="text-xs sm:text-sm font-medium text-base-content/70 whitespace-nowrap">📒 當前帳本：</span>
-            <div class="flex flex-wrap gap-1.5 w-full sm:w-auto">
-                @foreach($shops as $shop)
-                    <button 
-                        wire:click="switchShop({{ $shop->id }})"
-                        class="btn btn-xs sm:btn-sm song-interactive {{ $currentShopId == $shop->id ? 'btn-dark' : 'btn-light' }} flex-1 sm:flex-none"
-                    >
-                        {{ $shop->name }}
-                    </button>
-                @endforeach
-            </div>
-        </div>
-    @endif
+    {{-- 註：帳本切換器已移除（多帳本切換 UI 未啟用前不由此頁切換帳本）。 --}}
 
     {{-- ============================================================ --}}
-    {{-- 3. 訊息提示 --}}
+    {{-- 2. 訊息提示 --}}
     {{-- ============================================================ --}}
     @if(session()->has('message'))
         <div class="alert alert-success shadow-lg rounded-xl border border-emerald-200/60 dark:border-emerald-800/60 bg-emerald-50/60 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-200 text-sm">
@@ -59,7 +42,7 @@
     @endif
 
     {{-- ============================================================ --}}
-    {{-- 4. 新增/編輯表單 --}}
+    {{-- 3. 新增/編輯表單 --}}
     {{-- ============================================================ --}}
     @if($showForm)
         <div class="card bg-base-200 shadow-lg border border-base-200 rounded-xl sm:rounded-2xl">
@@ -67,49 +50,49 @@
                 <h3 class="card-title text-base sm:text-lg font-bold text-base-content">
                     {{ $editingId ? '✏️ 編輯幣別' : '➕ 新增幣別' }}
                 </h3>
-                
+
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-2">
-                    <x-input 
-                        label="代碼" 
-                        wire:model="code" 
-                        placeholder="USD" 
+                    <x-input
+                        label="代碼"
+                        wire:model="code"
+                        placeholder="USD"
                         maxlength="3"
                         hint="3 個大寫英文字母"
                     />
-                    
-                    <x-input 
-                        label="名稱" 
-                        wire:model="name" 
+
+                    <x-input
+                        label="名稱"
+                        wire:model="name"
                         placeholder="美元"
                     />
-                    
-                    <x-input 
-                        label="符號" 
-                        wire:model="symbol" 
+
+                    <x-input
+                        label="符號"
+                        wire:model="symbol"
                         placeholder="$"
                     />
-                    
-                    <x-input 
-                        label="匯率" 
-                        wire:model="rate" 
-                        type="number" 
+
+                    <x-input
+                        label="匯率"
+                        wire:model="rate"
+                        type="number"
                         step="0.000001"
                         placeholder="32.150000"
                         hint="1 單位該貨幣 = ? 本幣貨幣"
                     />
                 </div>
-                
+
                 <div class="flex flex-col sm:flex-row flex-wrap items-start sm:items-center gap-3 sm:gap-6 mt-4">
                     <label class="flex items-center gap-2 cursor-pointer">
                         <input type="checkbox" wire:model="is_base" class="checkbox checkbox-primary checkbox-sm sm:checkbox-md" />
                         <span class="text-xs sm:text-sm text-base-content"> 設為本幣貨幣</span>
                     </label>
-                    
+
                     <label class="flex items-center gap-2 cursor-pointer">
                         <input type="checkbox" wire:model="is_active" class="checkbox checkbox-success checkbox-sm sm:checkbox-md" />
                         <span class="text-xs sm:text-sm text-base-content"> 啟用</span>
                     </label>
-                    
+
                     <div class="flex gap-2 w-full sm:w-auto sm:ml-auto mt-2 sm:mt-0">
                         <x-button label="儲存" wire:click="save" icon="o-plus" class="btn-dark btn-sm sm:btn-md flex-1 sm:flex-none song-interactive" />
                         <x-button label="取消" wire:click="cancel" icon="o-x-mark" class="btn-light btn-sm sm:btn-md flex-1 sm:flex-none song-interactive" />
@@ -120,52 +103,52 @@
     @endif
 
     {{-- ============================================================ --}}
-    {{-- 5. 工具列（搜尋 + 篩選） --}}
+    {{-- 4. 工具列（搜尋 + 篩選） --}}
     {{-- ============================================================ --}}
     <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
         <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             @if($isOwner)
-				<x-button 
-					label="新增" 
-					icon="o-plus" 
-					class="btn-green btn-sm flex-1 sm:flex-none song-interactive" 
-					wire:click="create" 
-				/>
+                <x-button
+                    label="新增"
+                    icon="o-plus"
+                    class="btn-green btn-sm flex-1 sm:flex-none song-interactive"
+                    wire:click="create"
+                />
             @endif
-			
-            <x-input 
-                label="" 
-                placeholder="🔍 搜尋幣別..." 
+
+            <x-input
+                label=""
+                placeholder="🔍 搜尋幣別..."
                 wire:model.live="search"
                 class="input-sm flex-1 sm:flex-none sm:w-48 song-interactive"
                 icon="o-magnifying-glass"
             />
-            
+
             <select wire:model.live="filterActive" class="select select-sm select-bordered bg-base-100 text-base-content flex-1 sm:flex-none">
                 <option value="all">📋 全部</option>
                 <option value="active">✅ 啟用</option>
                 <option value="inactive">⛔ 停用</option>
             </select>
         </div>
-        
+
         <div class="text-xs sm:text-sm text-base-content/60 whitespace-nowrap">
             共 {{ $currencies->total() }} 個幣別
         </div>
     </div>
 
     {{-- ============================================================ --}}
-    {{-- 6. 卡片顯示區域（使用 btn-{theme} 配色系統） --}}
+    {{-- 5. 卡片顯示區域 --}}
     {{-- ============================================================ --}}
 
     @if($currencies->count() > 0)
-        
-        {{-- 6.1 本幣貨幣卡（醒目展示，樣式保持不變） --}}
+
+        {{-- 5.1 本幣貨幣卡（醒目展示，樣式保持不變） --}}
         @if($baseCurrency)
             <div class="relative overflow-hidden bg-gradient-to-br from-indigo-600 via-indigo-500 to-purple-600 dark:from-indigo-700 dark:via-indigo-600 dark:to-purple-700 rounded-2xl p-5 sm:p-8 text-white shadow-xl">
                 {{-- 背景裝飾 --}}
                 <div class="absolute top-0 right-0 w-48 h-48 bg-white/5 rounded-full -translate-y-1/2 translate-x-1/3"></div>
                 <div class="absolute bottom-0 left-0 w-32 h-32 bg-white/5 rounded-full translate-y-1/2 -translate-x-1/3"></div>
-                
+
                 <div class="relative z-10 flex flex-col sm:flex-row items-center sm:items-center justify-between gap-4">
                     {{-- 左側：圓形貨幣符號 + 幣別資訊 --}}
                     <div class="flex items-center gap-4 sm:gap-6 w-full sm:w-auto">
@@ -173,7 +156,7 @@
                         <div class="flex-shrink-0 w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center text-3xl sm:text-4xl font-bold border-2 border-white/30 shadow-lg">
                             {{ $baseCurrency->symbol }}
                         </div>
-                        
+
                         {{-- 幣別資訊 --}}
                         <div>
                             <div class="flex items-center gap-2">
@@ -191,21 +174,21 @@
                             </div>
                         </div>
                     </div>
-                    
+
                     {{-- 右側：操作按鈕 --}}
                     @if($isOwner)
-						<div class="flex flex-wrap items-center gap-2 w-full sm:w-auto" wire:click.stop>
-							<x-button 
-								label="編輯"
-								icon="o-pencil"
-								size="xs" 
-								wire:click="edit({{ $baseCurrency->id }})"
-								class="bg-white/20 hover:bg-white/30 text-white border-white/20 btn-xs sm:btn-sm song-interactive"
-							/>
-						</div>
-					@endif
-				</div>
-                
+                        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto" wire:click.stop>
+                            <x-button
+                                label="編輯"
+                                icon="o-pencil"
+                                size="xs"
+                                wire:click="edit({{ $baseCurrency->id }})"
+                                class="bg-white/20 hover:bg-white/30 text-white border-white/20 btn-xs sm:btn-sm song-interactive"
+                            />
+                        </div>
+                    @endif
+                </div>
+
                 {{-- 底部提示 --}}
                 <div class="relative z-10 mt-4 pt-4 border-t border-white/10 text-xs text-white/50 flex items-center gap-2">
                     <span>💡</span>
@@ -217,12 +200,12 @@
             <div class="bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 rounded-xl p-6 text-center">
                 <p class="text-amber-700 dark:text-amber-300">⚠️ 尚未設定本幣貨幣，請先新增一個幣別並設為本幣</p>
                 @if($isOwner)
-					<x-button label="新增幣別" icon="o-plus" wire:click="create" class="btn-primary mt-3 song-interactive" />
-				@endif
+                    <x-button label="新增幣別" icon="o-plus" wire:click="create" class="btn-primary mt-3 song-interactive" />
+                @endif
             </div>
         @endif
 
-        {{-- 6.2 外幣卡片牆（使用 btn-{theme} 系統） --}}
+        {{-- 5.2 外幣卡片牆 --}}
         <div>
             <div class="flex items-center justify-between mb-4">
                 <h3 class="text-sm font-semibold text-base-content/70 tracking-wider">
@@ -230,22 +213,25 @@
                 </h3>
                 <span class="text-xs text-base-content/60">{{ $foreignCurrencies->count() }} 種外幣</span>
             </div>
-            
+
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
                 @foreach($currencies as $currency)
                     @if(!$currency->is_base)
                         @php
-                            // 幣別 → btn-{theme} 映射（與 account-index 一致）
+                            // 靜態映射表：btn-* 為 colors.css 自訂 class，避免動態拼接（規範第七節）。
+                            $btnClassMap = [
+                                'blue'   => 'btn-blue',
+                                'red'    => 'btn-red',
+                                'green'  => 'btn-green',
+                                'purple' => 'btn-purple',
+                                'orange' => 'btn-orange',
+                            ];
                             $theme = config('business.currency_theme_map.' . $currency->code, 'blue');
-                            // $theme = $currencyThemeMap[$currency->code] ?? 'blue';
-                            
-                            // 取得帳戶類型配置（用於 icon）
-                            $typeConfig = config("business.account_types.cash");
-                            $icon = $typeConfig['icon'] ?? 'heroicon-o-currency-dollar';
+                            $btnClass = $btnClassMap[$theme] ?? 'btn-blue';
                         @endphp
-                        
-                        <div class="btn-{{ $theme }}">
-                            <div 
+
+                        <div class="{{ $btnClass }}">
+                            <div
                                 class="currency-card p-4 sm:p-5 rounded-xl border border-base-200 shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer {{ $currency->is_active ? 'opacity-100' : 'opacity-60' }}"
                                 @if($isOwner) wire:click="edit({{ $currency->id }})" @endif
                             >
@@ -267,7 +253,7 @@
                                         </div>
                                     </div>
                                 </div>
-                                
+
                                 {{-- 匯率資訊 --}}
                                 <div class="mt-3 pt-3 border-t border-base-200">
                                     <div class="flex items-center justify-between">
@@ -283,34 +269,34 @@
                                         </span>
                                     </div>
                                 </div>
-                                
+
                                 {{-- 操作按鈕 --}}
-								@if($isOwner)
-									<div class="mt-4 flex flex-wrap gap-1.5" wire:click.stop>
-										<x-button 
-											label="👑 設為本幣" 
-											size="xs" 
-											wire:click="setBase({{ $currency->id }})"
-											class="btn-primary btn-xs song-interactive "
-											wire:confirm="確定要將 {{ $currency->name }} 設為本幣貨幣嗎？\n所有金額將以此為基準換算！"
-										/>
-										
-										<x-button 
-											label="{{ $currency->is_active ? '⛔ 停用' : '✅ 啟用' }}"
-											size="xs"
-											wire:click="toggleActive({{ $currency->id }})"
-											class="{{ $currency->is_active ? 'btn-orange btn-xs' : 'btn-green btn-xs' }} song-interactive"
-										/>
-										
-										<x-button 
-											icon="o-trash" 
-											size="xs"
-											wire:click="delete({{ $currency->id }})"
-											class="btn-red btn-xs song-interactive"
-											wire:confirm="確定要刪除 {{ $currency->name }} 嗎？\n此操作無法復原！"
-										/>
-									</div>
-								@endif
+                                @if($isOwner)
+                                    <div class="mt-4 flex flex-wrap gap-1.5" wire:click.stop>
+                                        <x-button
+                                            label="👑 設為本幣"
+                                            size="xs"
+                                            wire:click="setBase({{ $currency->id }})"
+                                            class="btn-primary btn-xs song-interactive "
+                                            wire:confirm="確定要將 {{ $currency->name }} 設為本幣貨幣嗎？\n所有金額將以此為基準換算！"
+                                        />
+
+                                        <x-button
+                                            label="{{ $currency->is_active ? '⛔ 停用' : '✅ 啟用' }}"
+                                            size="xs"
+                                            wire:click="toggleActive({{ $currency->id }})"
+                                            class="{{ $currency->is_active ? 'btn-orange btn-xs' : 'btn-green btn-xs' }} song-interactive"
+                                        />
+
+                                        <x-button
+                                            icon="o-trash"
+                                            size="xs"
+                                            wire:click="delete({{ $currency->id }})"
+                                            class="btn-red btn-xs song-interactive"
+                                            wire:confirm="確定要刪除 {{ $currency->name }} 嗎？\n此操作無法復原！"
+                                        />
+                                    </div>
+                                @endif
                             </div>
                         </div>
                     @endif
@@ -324,14 +310,14 @@
             <div class="text-6xl mb-4">💱</div>
             <p class="text-lg font-medium text-base-content">還沒有設定任何幣別</p>
             <p class="text-sm text-base-content/60 mt-1">請先新增一個幣別，並設為本幣貨幣</p>
-			@if($isOwner)
-				<x-button label="➕ 新增第一個幣別" wire:click="create" class="btn-green mt-4 song-interactive" />
-			@endif
+            @if($isOwner)
+                <x-button label="➕ 新增第一個幣別" wire:click="create" class="btn-green mt-4 song-interactive" />
+            @endif
         </div>
     @endif
 
     {{-- ============================================================ --}}
-    {{-- 7. 分頁 --}}
+    {{-- 6. 分頁 --}}
     {{-- ============================================================ --}}
     @if($currencies->count() > 0)
         <div class="mt-4 overflow-x-auto">
@@ -340,7 +326,7 @@
     @endif
 
     {{-- ============================================================ --}}
-    {{-- 8. 使用說明 --}}
+    {{-- 7. 使用說明 --}}
     {{-- ============================================================ --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-4">
         <div class="bg-blue-50/60 dark:bg-blue-900/20 rounded-xl p-4 border border-blue-200/40 dark:border-blue-800/40">
@@ -350,7 +336,7 @@
             </div>
             <p class="text-xs text-blue-600/70 dark:text-blue-400/70 mt-1">記帳的主要貨幣，所有金額以此為基礎換算</p>
         </div>
-        
+
         <div class="bg-emerald-50/60 dark:bg-emerald-900/20 rounded-xl p-4 border border-emerald-200/40 dark:border-emerald-800/40">
             <div class="flex items-center gap-2 text-emerald-700 dark:text-emerald-300">
                 <span class="text-xl">💱</span>
@@ -358,7 +344,7 @@
             </div>
             <p class="text-xs text-emerald-600/70 dark:text-emerald-400/70 mt-1">1 單位該貨幣 = ? 本幣貨幣</p>
         </div>
-        
+
         <div class="bg-amber-50/60 dark:bg-amber-900/20 rounded-xl p-4 border border-amber-200/40 dark:border-amber-800/40">
             <div class="flex items-center gap-2 text-amber-700 dark:text-amber-300">
                 <span class="text-xl">⛔</span>
@@ -366,7 +352,7 @@
             </div>
             <p class="text-xs text-amber-600/70 dark:text-amber-400/70 mt-1">停用的幣別不會出現在記帳選項中</p>
         </div>
-        
+
         <div class="bg-rose-50/60 dark:bg-rose-900/20 rounded-xl p-4 border border-rose-200/40 dark:border-rose-800/40">
             <div class="flex items-center gap-2 text-rose-700 dark:text-rose-300">
                 <span class="text-xl">🗑️</span>

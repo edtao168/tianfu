@@ -101,7 +101,7 @@
 	{{-- ============================================================ --}}
 	<div class="relative" wire:key="total-assets-card">
 		{{-- Loading 狀態（P0-1：target 由 refreshTotalAssets 改為 refreshData） --}}
-		<div wire:loading wire:target="refreshData, saveAccount, deleteAccount, switchShop" 
+		<div wire:loading wire:target="refreshData, saveAccount, deleteAccount" 
 			 class="absolute inset-0 z-10 assets-card rounded-2xl flex items-center justify-center border border-base-content/10 backdrop-blur-sm">
 			<div class="flex flex-col items-center gap-3 text-base-content">
 				<div class="loading loading-spinner loading-lg opacity-80"></div>
@@ -110,7 +110,7 @@
 		</div>
 		
 		{{-- 總資產卡片本體 --}}
-		<div wire:loading.remove wire:target="refreshData, saveAccount, deleteAccount, switchShop"
+		<div wire:loading.remove wire:target="refreshData, saveAccount, deleteAccount"
 			 class="relative overflow-hidden assets-card song-interactive border border-base-content/10 rounded-2xl p-6 md:p-8 text-base-content shadow-xl">
 			
 			{{-- 背景裝飾：極淡暖光暈 --}}

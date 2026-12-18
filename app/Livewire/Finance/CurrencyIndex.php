@@ -9,6 +9,7 @@ use Livewire\Component;
 use Livewire\WithPagination;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 
 class CurrencyIndex extends Component
 {
@@ -17,7 +18,7 @@ class CurrencyIndex extends Component
     // 表單屬性
     public $showForm = false;
     public $editingId = null;
-    
+
     public $code = '';
     public $name = '';
     public $symbol = '';
@@ -25,21 +26,15 @@ class CurrencyIndex extends Component
     public $is_base = false;
     public $is_active = true;
 
-    // 當前選中的 Shop
+    // 當前選中的 Shop（帳本）
     public $currentShopId = null;
 
     // 搜尋和篩選
     public $search = '';
     public $filterActive = 'all'; // all, active, inactive
 
-    protected $rules = [
-        'code' => 'required|string|size:3|alpha|unique:currencies,code,NULL,id,shop_id,{shop_id}',
-        'name' => 'required|string|max:50',
-        'symbol' => 'required|string|max:10',
-        'rate' => 'required|numeric|min:0.000001|max:999999.999999',
-        'is_base' => 'boolean',
-        'is_active' => 'boolean',
-    ];
+    // 註：唯一性規則改於 save() 內以 Rule::unique 動態組裝（依 currentShopId 隔離），
+    //     不再使用 class 屬性 $rules（原 {shop_id} 佔位符未被替換，create 分支會失效）。
 
     protected $messages = [
         'code.required' => '請輸入幣別代碼',
@@ -54,35 +49,29 @@ class CurrencyIndex extends Component
 
     public function mount()
     {
-        $this->currentShopId = session('current_shop_id');
-        // 如果 session 沒有，從 user 的預設帳本取得
-        if (!$this->currentShopId) {
-            $this->currentShopId = Auth::user()
-				->shops()
-				->value('shops.id');
-            session(['current_shop_id' => $this->currentShopId]);
-        }
+        // 帳本解析：讀 session → fallback 使用者第一個 shop → fallback 1。
+        // 註：不在此回寫 session（EnsureUserBelongsToShop / Login / Register 已負責寫入），
+        //     避免多帳本切換 UI 未啟用前引入額外 session 依賴（規範第三節第 7 條）。
+        $this->currentShopId = session('current_shop_id')
+            ?? Auth::user()?->shops()->value('shops.id')
+            ?? 1;
     }
-	
-	/**
-	 * 檢查目前登入者是否為目前租戶的 owner
-	 */
-	private function isOwner(): bool
-	{
-		return Shop::where('id', $this->currentShopId)
-			->whereHas('users', function ($q) {
-				$q->where('users.id', Auth::id())
-				  ->where('shop_user.role', 'owner');
-			})
-			->exists();
-	}
-/*
-    public function getDefaultShopId()
+
+    /**
+     * 檢查目前登入者是否為目前租戶的 owner。
+     * 權威來源：shop_user.role = 'owner'（規範第三節第 4 條）。
+     * 維持 whereHas 寫法（已驗證可用，不引入 ownerViaPivot / wherePivot 的 500 風險）。
+     */
+    private function isOwner(): bool
     {
-        $shop = Shop::where('owner_id', Auth::id())->first();
-        return $shop ? $shop->id : null;
+        return Shop::where('id', $this->currentShopId)
+            ->whereHas('users', function ($q) {
+                $q->where('users.id', Auth::id())
+                  ->where('shop_user.role', 'owner');
+            })
+            ->exists();
     }
-*/
+
     protected function getCurrencies()
     {
         $query = Currency::where('shop_id', $this->currentShopId);
@@ -107,11 +96,6 @@ class CurrencyIndex extends Component
                      ->paginate(10);
     }
 
-    protected function getShops()
-    {
-        return Shop::where('owner_id', Auth::id())->get();
-    }
-
     protected function getBaseCurrency()
     {
         return Currency::where('shop_id', $this->currentShopId)
@@ -134,21 +118,21 @@ class CurrencyIndex extends Component
     public function create()
     {
         if (!$this->isOwner()) {
-			session()->flash('error', '❌ 權限不足：只有帳本擁有者可以新增幣別');
-			return;
-		}
-		$this->resetForm();
+            session()->flash('error', '❌ 權限不足：只有帳本擁有者可以新增幣別');
+            return;
+        }
+        $this->resetForm();
         $this->showForm = true;
     }
 
     public function edit($id)
     {
         if (!$this->isOwner()) {
-			session()->flash('error', '❌ 權限不足：只有帳本擁有者可以編輯幣別');
-			return;
-		}
-		$currency = Currency::where('shop_id', $this->currentShopId)->findOrFail($id);
-        
+            session()->flash('error', '❌ 權限不足：只有帳本擁有者可以編輯幣別');
+            return;
+        }
+        $currency = Currency::where('shop_id', $this->currentShopId)->findOrFail($id);
+
         $this->editingId = $id;
         $this->code = $currency->code;
         $this->name = $currency->name;
@@ -162,16 +146,24 @@ class CurrencyIndex extends Component
     public function save()
     {
         if (!$this->isOwner()) {
-			session()->flash('error', '❌ 權限不足：只有帳本擁有者可以儲存幣別');
-			return;
-		}
-	
-		// 動態驗證規則（排除自身）
-        $rules = $this->rules;
-        if ($this->editingId) {
-            $rules['code'] = 'required|string|size:3|alpha|unique:currencies,code,' . $this->editingId . ',id,shop_id,' . $this->currentShopId;
+            session()->flash('error', '❌ 權限不足：只有帳本擁有者可以儲存幣別');
+            return;
         }
-        $this->validate($rules);
+
+        // 完全動態組規則：唯一性以 currentShopId 隔離，edit 時 ignore 自身。
+        $this->validate([
+            'code' => [
+                'required', 'string', 'size:3', 'alpha',
+                Rule::unique('currencies', 'code')
+                    ->where('shop_id', $this->currentShopId)
+                    ->ignore($this->editingId),
+            ],
+            'name' => 'required|string|max:50',
+            'symbol' => 'required|string|max:10',
+            'rate' => 'required|numeric|min:0.000001|max:999999.999999',
+            'is_base' => 'boolean',
+            'is_active' => 'boolean',
+        ]);
 
         try {
             $data = [
@@ -203,23 +195,27 @@ class CurrencyIndex extends Component
 
             $this->resetForm();
             $this->showForm = false;
-            
+
         } catch (\Exception $e) {
-            Log::error('儲存幣別失敗：' . $e->getMessage());
-            session()->flash('error', '❌ 操作失敗：' . $e->getMessage());
+            Log::error('儲存幣別失敗', [
+                'shop_id' => $this->currentShopId,
+                'editing_id' => $this->editingId,
+                'exception' => $e,
+            ]);
+            session()->flash('error', '❌ 操作失敗，請稍後再試或聯絡管理員');
         }
     }
 
     public function toggleActive($id)
     {
-		if (!$this->isOwner()) {
-			session()->flash('error', '❌ 權限不足：只有帳本擁有者可以停用或啟用幣別');
-			return;
-		}
-	
+        if (!$this->isOwner()) {
+            session()->flash('error', '❌ 權限不足：只有帳本擁有者可以停用或啟用幣別');
+            return;
+        }
+
         try {
             $currency = Currency::where('shop_id', $this->currentShopId)->findOrFail($id);
-            
+
             // 本幣不能停用
             if ($currency->is_base && $currency->is_active) {
                 session()->flash('error', '❌ 本幣無法停用！');
@@ -228,24 +224,29 @@ class CurrencyIndex extends Component
 
             $currency->is_active = !$currency->is_active;
             $currency->save();
-            
+
             session()->flash('message', '✅ 幣別狀態已更新！');
-            
+
         } catch (\Exception $e) {
-            session()->flash('error', '❌ 操作失敗：' . $e->getMessage());
+            Log::error('切換幣別狀態失敗', [
+                'shop_id' => $this->currentShopId,
+                'currency_id' => $id,
+                'exception' => $e,
+            ]);
+            session()->flash('error', '❌ 操作失敗，請稍後再試或聯絡管理員');
         }
     }
 
     public function delete($id)
     {
-		 if (!$this->isOwner()) {
-			session()->flash('error', '❌ 權限不足：只有帳本擁有者可以刪除幣別');
-			return;
-		}
-	
+        if (!$this->isOwner()) {
+            session()->flash('error', '❌ 權限不足：只有帳本擁有者可以刪除幣別');
+            return;
+        }
+
         try {
             $currency = Currency::where('shop_id', $this->currentShopId)->findOrFail($id);
-            
+
             // 檢查是否可刪除
             if ($currency->is_base) {
                 session()->flash('error', '❌ 本幣無法刪除！');
@@ -261,33 +262,43 @@ class CurrencyIndex extends Component
 
             $currency->delete();
             session()->flash('message', '✅ 幣別已刪除！');
-            
+
         } catch (\Exception $e) {
-            session()->flash('error', '❌ 刪除失敗：' . $e->getMessage());
+            Log::error('刪除幣別失敗', [
+                'shop_id' => $this->currentShopId,
+                'currency_id' => $id,
+                'exception' => $e,
+            ]);
+            session()->flash('error', '❌ 操作失敗，請稍後再試或聯絡管理員');
         }
     }
 
     public function setBase($id)
     {
-		if (!$this->isOwner()) {
-			session()->flash('error', '❌ 權限不足：只有帳本擁有者可以設定本幣');
-			return;
-		}
-	
+        if (!$this->isOwner()) {
+            session()->flash('error', '❌ 權限不足：只有帳本擁有者可以設定本幣');
+            return;
+        }
+
         try {
             $currency = Currency::where('shop_id', $this->currentShopId)->findOrFail($id);
-            
+
             // 取消所有本幣
             Currency::where('shop_id', $this->currentShopId)
                     ->update(['is_base' => false]);
-            
+
             // 設定新的本幣
             $currency->update(['is_base' => true, 'rate' => 1.000000]);
-            
+
             session()->flash('message', '✅ 本幣已更新！');
-            
+
         } catch (\Exception $e) {
-            session()->flash('error', '❌ 設定失敗：' . $e->getMessage());
+            Log::error('設定本幣失敗', [
+                'shop_id' => $this->currentShopId,
+                'currency_id' => $id,
+                'exception' => $e,
+            ]);
+            session()->flash('error', '❌ 操作失敗，請稍後再試或聯絡管理員');
         }
     }
 
@@ -303,34 +314,20 @@ class CurrencyIndex extends Component
         $this->resetValidation();
     }
 
-    public function switchShop($shopId)
-    {
-        if (!Auth::user()?->shops()->where('shops.id', $shopId)->exists()) {
-			session()->flash('error', '❌ 您不屬於該帳本');
-			return;
-		}
-	
-		$this->currentShopId = $shopId;
-        session(['current_shop_id' => $shopId]);
-        $this->resetPage();
-        $this->resetForm();
-        
-        session()->flash('message', '✅ 已切換帳本');
-    }
-    
+    // 註：switchShop() 已移除（多帳本切換 UI 未啟用前不由此頁切換帳本；
+    //     session('current_shop_id') 由 EnsureUserBelongsToShop / Login / Register 負責寫入）。
+
     public function render()
     {
         $currencies = $this->getCurrencies();
-        $shops = $this->getShops();
         $baseCurrency = $this->getBaseCurrency();
         $foreignCurrencies = $this->getForeignCurrencies();
 
         return view('livewire.finance.currency-index', [
             'currencies' => $currencies,
-            'shops' => $shops,
             'baseCurrency' => $baseCurrency,
             'foreignCurrencies' => $foreignCurrencies,
-			'isOwner' => $this->isOwner(),
+            'isOwner' => $this->isOwner(),
         ])->layout('components.layouts.app');
     }
 }

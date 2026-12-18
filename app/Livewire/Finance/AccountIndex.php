@@ -633,27 +633,14 @@ class AccountIndex extends Component
 			'title'     => ($account ? $account->name . ' - ' : '') . '交易明細',
 		]);
 	}
-    
-    public function switchShop($shopId)
-	{
-		// 檢查 user 是否屬於該 shop
-		if (!auth()->user()?->shops()->where('shops.id', $shopId)->exists()) {
-			$this->dispatch('notify', message: '您不屬於該帳本', type: 'error');
-			return;
-		}
 
-		$this->currentShopId = $shopId;
-		session(['current_shop_id' => $shopId]);
-		$this->refreshData();
-	}
-    
     // ============================================================
     // 渲染
     // ============================================================
     
     /**
-     * P3-8：availableCurrencies 改為 Computed，避免每次 render 都查 DB。
-     * 依賴 currentShopId；switchShop 時由 refreshData() 一併失效（見下方 unset）。
+     * availableCurrencies 改為 Computed，避免每次 render 都查 DB。
+     * 依賴 currentShopId（mount 時決定，元件生命週期內不再變動）。
      */
     #[Computed]
     public function availableCurrencies(): array
