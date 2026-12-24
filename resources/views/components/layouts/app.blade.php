@@ -1,3 +1,4 @@
+{{-- resources/views/components/layouts/app.blade.php --}}
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" 
       class="bg-base-200 text-base-content antialiased selection:bg-teal-800 selection:text-teal-100">
@@ -222,7 +223,7 @@
     <x-toast />
     @livewireScripts
     
-    <!-- 添加 Alpine.js 初始化 -->
+    <!-- 添加 Alpine.js 初始化 
     <script>
         document.addEventListener('alpine:init', () => {
             Alpine.data('dropdown', () => ({
@@ -234,7 +235,7 @@
 		document.addEventListener('toggle-settings-drawer', () => {
 			Livewire.dispatch('toggle-settings-drawer');
 		});
-    </script>
+    </script> -->
 	<!-- 重要：輸出 push 的 scripts -->
     @stack('scripts')
 </body>
