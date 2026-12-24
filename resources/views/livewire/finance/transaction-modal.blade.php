@@ -180,12 +180,14 @@
                         </div>
                         
                         {{-- 非轉帳模式：帳戶選擇 --}}
-                        <x-account-select
-							picker-action="openAccountPicker('from')"
-							:accounts="$this->accounts"
-							:selected-account-id="$fromAccountId"
-						/>
-						@error('fromAccountId') <span class="text-tx-expense text-xs mt-1 block">{{ $message }}</span> @enderror
+						<div class="mb-4 min-w-0">
+							<x-account-select
+								picker-action="openAccountPicker('from')"
+								:accounts="$this->accounts"
+								:selected-account-id="$fromAccountId"
+							/>
+							@error('fromAccountId') <span class="text-tx-expense text-xs mt-1 block">{{ $message }}</span> @enderror
+						</div>
                     @endif
 
                     {{-- 照片 + 備註 --}}

@@ -51,8 +51,8 @@
         @if ($showHeader)
             <div class="flex items-center justify-between px-4 py-3 border-b shrink-0">
                 <div class="flex items-center gap-2">
-                    <span class="w-1 h-5 rounded-full bg-base-content/50"></span>
-                    <span class="text-sm font-bold tracking-wider text-base-content">選擇帳戶</span>
+                    <span class="w-1 h-5 rounded-full bg-tx-expense"></span>
+                    <span class="text-sm font-bold tracking-wider text-tx-expense">選擇帳戶</span> {{-- 字體顏色借用 tx-expense --}}
                 </div>
 
                 @if ($closeAction)
