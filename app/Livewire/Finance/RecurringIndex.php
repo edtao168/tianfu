@@ -10,6 +10,7 @@ use App\Models\Category;
 use App\Models\Shop;
 use App\Traits\WithAlert;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 class RecurringIndex extends Component
 {
@@ -31,6 +32,8 @@ class RecurringIndex extends Component
     public ?string $endDate = null;
     public string $memo = '';
     public bool $isActive = true;
+	public bool $showAccountPicker = false;
+    public ?string $accountPickerTarget = null; // 'from' | 'to'
 
     protected $rules = [
         'name' => 'required|string|max:50',
@@ -85,8 +88,8 @@ class RecurringIndex extends Component
             $this->toAccountId = null;
         }
 
-        // 型別切換時若選擇器仍開著，一併關閉，避免顯示舊 type 的分類。
         $this->closeCategoryPicker();
+		$this->closeAccountPicker();
     }
 
     public function openCreateModal()
@@ -110,6 +113,8 @@ class RecurringIndex extends Component
     public function openCategoryPicker(): void
     {
         $this->showCategoryPicker = true;
+		$this->showAccountPicker = false;
+        $this->accountPickerTarget = null;
     }
 
     public function closeCategoryPicker(): void
@@ -121,6 +126,62 @@ class RecurringIndex extends Component
     {
         $this->categoryId = $categoryId;
         $this->closeCategoryPicker();
+    }
+	
+	    public function openAccountPicker(string $target = 'from'): void
+    {
+        if (!in_array($target, ['from', 'to'], true)) {
+            return;
+        }
+        $this->accountPickerTarget = $target;
+        $this->showAccountPicker = true;
+        $this->showCategoryPicker = false; // 互斥
+    }
+
+    public function closeAccountPicker(): void
+    {
+        $this->showAccountPicker = false;
+        $this->accountPickerTarget = null;
+    }
+
+    /**
+     * 選取帳戶並回填。
+     *
+     * 此處在 picker 流程補上轉帳幣別防護。
+     */
+    public function selectAccount(int $accountId): void
+    {
+        $target = $this->accountPickerTarget;
+        if (!$target) {
+            $this->closeAccountPicker();
+            return;
+        }
+
+        if ($target === 'to') {
+            $from = $this->fromAccountId
+                ? FinancialAccount::where('shop_id', $this->currentShopId())->find($this->fromAccountId)
+                : null;
+            $to = FinancialAccount::where('shop_id', $this->currentShopId())->find($accountId);
+
+            if ($from && $to && $from->currency !== $to->currency) {
+                $this->toAccountId = null;
+                $this->warning(sprintf(
+                    '已清除轉入帳戶：%s 與 %s 幣別不同，無法直接轉帳',
+                    $from->currency,
+                    $to->currency
+                ));
+                $this->closeAccountPicker();
+                return;
+            }
+        }
+
+        if ($target === 'from') {
+            $this->fromAccountId = $accountId;
+        } elseif ($target === 'to') {
+            $this->toAccountId = $accountId;
+        }
+
+        $this->closeAccountPicker();
     }
 
     public function edit($id)
@@ -160,6 +221,21 @@ class RecurringIndex extends Component
 	
 		$this->validate();
 
+		// 轉帳時補幣別檢查（picker 流程已擋，此處防繞過 UI 的請求）
+        if ($this->type === 'transfer' && $this->fromAccountId && $this->toAccountId) {
+            $from = FinancialAccount::where('shop_id', $this->currentShopId())->find($this->fromAccountId);
+            $to = FinancialAccount::where('shop_id', $this->currentShopId())->find($this->toAccountId);
+
+            if ($from && $to && $from->currency !== $to->currency) {
+                $this->addError('toAccountId', sprintf(
+                    '轉帳僅支援相同幣別（%s → %s 為不同幣別）',
+                    $from->currency,
+                    $to->currency
+                ));
+                return;
+            }
+        }
+		
         $userId = Auth::id();
         if (!$userId) {
             $this->showErrorAlert('權限錯誤', '請先登入系統');

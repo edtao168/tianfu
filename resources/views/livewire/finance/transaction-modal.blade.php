@@ -14,6 +14,16 @@
 				close-action="closeCategoryPicker"
 				empty-variant="emoji"
 			/>
+		@elseif($showAccountPicker && in_array($accountPickerTarget, ['from', 'to'], true))
+		    {{-- 2. 帳戶選擇器（同層替換，比照 category-picker） --}}
+			<x-account-picker
+				:accounts="$this->accounts"
+				:selected-id="$accountPickerTarget === 'to' ? $toAccountId : $fromAccountId"
+				:exclude-id="$accountPickerTarget === 'to' ? $fromAccountId : null"
+				pick-action="selectAccount"
+				close-action="closeAccountPicker"
+				:show-balance="$accountPickerTarget !== 'to'"
+			/>	
         @else
             {{-- 表單：外層 flex 撐滿剩餘高度，內層內容區可捲動，actions 固定底部 --}}
             <x-form wire:submit="saveTransaction" class="flex flex-col flex-1 min-h-0 overflow-hidden">
@@ -61,13 +71,14 @@
                             {{-- 轉出列 --}}
                             <div class="grid grid-cols-1 sm:grid-cols-6 gap-3 min-w-0">
                                 <div class="sm:col-span-6 min-w-0">
-                                    <x-account-select 
-                                        model="fromAccountId" 
-                                        label="轉出賬戶" 
-                                        :accounts="$this->accounts" 
-                                        :selectedAccountId="$fromAccountId" 
-                                        :showBalance="false"
-                                    />
+                                    <x-account-select
+										picker-action="openAccountPicker('from')"
+										:accounts="$this->accounts"
+										:selected-account-id="$fromAccountId"
+										label="轉出帳戶"
+										:show-balance="false"
+									/>
+									@error('fromAccountId') <span class="text-tx-expense text-xs mt-1 block">{{ $message }}</span> @enderror
                                 </div>
                             </div>
 
@@ -86,15 +97,15 @@
                             {{-- 轉入列 --}}
                             <div class="grid grid-cols-1 sm:grid-cols-6 gap-3 min-w-0">
                                 <div class="sm:col-span-6 min-w-0">
-                                    <x-account-select 
-                                        model="toAccountId" 
-                                        label="轉入賬戶" 
-                                        placeholder="選擇目標帳戶"
-                                        :accounts="$this->accounts" 
-                                        :selectedAccountId="$toAccountId" 
-                                        :excludeId="$fromAccountId" 
-                                        :showBalance="false"
-                                    />
+                                    <x-account-select
+										picker-action="openAccountPicker('to')"
+										:accounts="$this->accounts"
+										:selected-account-id="$toAccountId"
+										:exclude-id="$fromAccountId"
+										label="轉入賬戶"
+										placeholder="選擇目標帳戶"
+										:show-balance="false"
+									/>
                                 </div>
                             </div>
                         </div>
@@ -121,7 +132,7 @@
                                                 } 
                                             })
                                         " 
-                                        x-on:focus-amount-input.window="shouldFocus = true"
+                                        x-on:focus-amount-input.window="if (!window.matchMedia('(pointer: coarse)').matches) { shouldFocus = true }"
                                         x-on:focus="if ($el.value === '0' || $el.value === '0.00' || parseFloat($el.value) === 0) { $el.value = ''; $wire.set('amount', ''); }"
                                         placeholder="0" 
                                         autocomplete="off" 
@@ -159,7 +170,7 @@
                                     <input type="text" inputmode="decimal" wire:model.live.debounce.500ms="amount" 
                                         x-data="{ shouldFocus: false }" 
                                         x-init=" $watch('shouldFocus', value => { if (value) { $nextTick(() => { $el.focus(); $el.select(); shouldFocus = false; }); } }) " 
-                                        x-on:focus-amount-input.window="shouldFocus = true"
+                                        x-on:focus-amount-input.window="if (!window.matchMedia('(pointer: coarse)').matches) { shouldFocus = true }"
                                         x-on:focus="if ($el.value === '0' || $el.value === '0.00' || parseFloat($el.value) === 0) { $el.value = ''; $wire.set('amount', ''); }"
                                         placeholder="0" autocomplete="off" 
                                         class="grow min-w-0 bg-transparent outline-none text-right font-bold text-4xl caret-base-content {{ $signColor }}" />
@@ -169,13 +180,12 @@
                         </div>
                         
                         {{-- 非轉帳模式：帳戶選擇 --}}
-                        <div class="mb-4 min-w-0">
-                            <x-account-select 
-                                model="fromAccountId" 
-                                :accounts="$this->accounts" 
-                                :selectedAccountId="$fromAccountId" 
-                            />
-                        </div>
+                        <x-account-select
+							picker-action="openAccountPicker('from')"
+							:accounts="$this->accounts"
+							:selected-account-id="$fromAccountId"
+						/>
+						@error('fromAccountId') <span class="text-tx-expense text-xs mt-1 block">{{ $message }}</span> @enderror
                     @endif
 
                     {{-- 照片 + 備註 --}}
@@ -227,16 +237,23 @@
              x-on:click.stop>
              
         @if($showCategoryPicker && $categoryPickerReturnTo === 'template')
-            {{-- 類別選擇器（共用元件） --}}
 			<x-category-picker
-				:type="$templateType"
+				:type="$type"
 				:categories="$this->filteredCategories"
-				:selected-id="$templateCategoryId"
+				:selected-id="$categoryId"
 				pick-action="selectCategory"
 				close-action="closeCategoryPicker"
-				empty-variant="icon"
+				empty-variant="emoji"
 			/>
-
+		@elseif($showAccountPicker && in_array($accountPickerTarget, ['templateFrom', 'templateTo'], true))
+			<x-account-picker
+				:accounts="$this->accounts"
+				:selected-id="$accountPickerTarget === 'templateTo' ? $templateToAccountId : $templateFromAccountId"
+				:exclude-id="$accountPickerTarget === 'templateTo' ? $templateFromAccountId : null"
+				pick-action="selectAccount"
+				close-action="closeAccountPicker"
+				:show-balance="$accountPickerTarget !== 'templateTo'"
+			/>
         @else
             <x-form wire:submit="saveAsTemplate" class="flex flex-col flex-1 min-h-0 overflow-hidden">
 
@@ -264,18 +281,21 @@
                         @endforeach
                     </div>
 
-                    <x-input 
-                        label="範本名稱" 
-                        wire:model="templateName" 
-                        placeholder="例如：早餐、股息" 
-                        icon="o-bookmark"
-                        inline
-                        required 
-                    />
-
+                    <div class="mb-4">
+						<x-input 
+							label="範本名稱" 
+							wire:model="templateName" 
+							placeholder="例如：早餐、股息" 
+							icon="o-bookmark"
+							inline
+							required 
+						/>
+					</div>
+					
                     <div class="grid grid-cols-6 gap-3 mb-4">
                         <div class="col-span-2">
                             @if($templateType !== 'transfer')
+								{{-- 類別選擇器（共用元件） --}}
                                 <x-category-display-card
                                     variant="square"
                                     :category="$selectedTemplateCategory"
@@ -327,25 +347,25 @@
 
                     {{-- 範本帳戶選擇 --}}
                     <div class="mb-4 min-w-0">
-                        <x-account-select 
-                            model="templateFromAccountId" 
-                            :accounts="$this->accounts" 
-                            :selectedAccountId="$templateFromAccountId" 
-                        />
+                        <x-account-select
+							picker-action="openAccountPicker('templateFrom')"
+							:accounts="$this->accounts"
+							:selected-account-id="$templateFromAccountId"
+						/>
                     </div>
 
                     {{-- 範本轉帳目標帳戶 --}}
                     @if($templateType === 'transfer')
                         <div class="mb-4 min-w-0">
-                            <x-account-select 
-                                model="templateToAccountId" 
-                                label="轉入賬戶" 
-                                placeholder="選擇目標帳戶"
-                                :accounts="$this->accounts" 
-                                :selectedAccountId="$templateToAccountId" 
-                                :excludeId="$templateFromAccountId" 
-                                :showBalance="false" 
-                            />
+                            <x-account-select
+								picker-action="openAccountPicker('templateTo')"
+								:accounts="$this->accounts"
+								:selected-account-id="$templateToAccountId"
+								:exclude-id="$templateFromAccountId"
+								label="轉入賬戶"
+								placeholder="選擇目標帳戶"
+								:show-balance="false"
+							/>
                         </div>
                     @endif
 

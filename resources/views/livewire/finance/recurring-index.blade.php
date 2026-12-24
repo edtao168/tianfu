@@ -112,6 +112,15 @@
 				close-action="closeCategoryPicker"
 				empty-variant="emoji"
 			/>
+		@elseif($showAccountPicker && in_array($accountPickerTarget, ['from', 'to'], true))
+			<x-account-picker
+				:accounts="$this->accounts"
+				:selected-id="$accountPickerTarget === 'to' ? $toAccountId : $fromAccountId"
+				:exclude-id="$accountPickerTarget === 'to' ? $fromAccountId : null"
+				pick-action="selectAccount"
+				close-action="closeAccountPicker"
+				:show-balance="$accountPickerTarget !== 'to'"
+			/>
 		@else
 			{{-- 表單改由內部容器控制捲動 --}}
 			<x-form wire:submit="save" class="flex flex-col h-full overflow-hidden">
@@ -207,24 +216,26 @@
 					<div class="space-y-3 mb-4">
 						<div class="min-w-0">
 							<x-account-select
-								model="fromAccountId"
+								picker-action="openAccountPicker('from')"
 								label="扣款/存入帳戶"
 								:accounts="$this->accounts"
-								:selectedAccountId="$fromAccountId"
+								:selected-account-id="$fromAccountId"
 							/>
+							@error('fromAccountId') <span class="text-tx-expense text-xs mt-1 block">{{ $message }}</span> @enderror
 						</div>
 
 						@if($type === 'transfer')
 							<div class="min-w-0">
 								<x-account-select
-									model="toAccountId"
+									picker-action="openAccountPicker('to')"
 									label="轉入帳戶"
 									placeholder="選擇目標帳戶"
 									:accounts="$this->accounts"
-									:selectedAccountId="$toAccountId"
-									:excludeId="$fromAccountId"
-									:showBalance="false"
+									:selected-account-id="$toAccountId"
+									:exclude-id="$fromAccountId"
+									:show-balance="false"
 								/>
+								@error('toAccountId') <span class="text-tx-expense text-xs mt-1 block">{{ $message }}</span> @enderror
 							</div>
 						@endif
 					</div>

@@ -28,6 +28,8 @@ class TransactionModal extends Component
     public bool $showCategoryPicker = false;
     public bool $isTemplateCategoryPicker = false;
     public ?string $categoryPickerReturnTo = null;
+	public bool $showAccountPicker = false;
+    public ?string $accountPickerTarget = null; // 'from' | 'to' | 'templateFrom' | 'templateTo'
 
     public ?int $transactionId = null;
     public bool $canModifyCurrentTransaction = true;
@@ -207,6 +209,7 @@ class TransactionModal extends Component
             $this->toAccountId = null;
             $this->categoryId = null;
         }
+		$this->closeAccountPicker(); // 型別切換時關閉帳戶 picker
     }
 
     public function updatedTemplateType($value)
@@ -265,6 +268,8 @@ class TransactionModal extends Component
         $this->isTemplateCategoryPicker = $forTemplate;
         $this->categoryPickerReturnTo = $forTemplate ? 'template' : 'transaction';
         $this->showCategoryPicker = true;
+		$this->showAccountPicker = false;
+		$this->accountPickerTarget = null;
     }
 
     public function selectCategory($categoryId)
@@ -283,6 +288,80 @@ class TransactionModal extends Component
         $this->showCategoryPicker = false;
         $this->categoryPickerReturnTo = null;
         $this->isTemplateCategoryPicker = false;
+    }
+	
+	    /**
+     * 開啟帳戶選擇器。
+     *
+     * target: 'from' | 'to' | 'templateFrom' | 'templateTo'
+     */
+    public function openAccountPicker(string $target = 'from'): void
+    {
+        $allowed = ['from', 'to', 'templateFrom', 'templateTo'];
+        if (!in_array($target, $allowed, true)) {
+            return;
+        }
+
+        $this->accountPickerTarget = $target;
+        $this->showAccountPicker = true;
+        // 開啟帳戶 picker 時，確保類別 picker 關閉（同層切換，避免兩個分支同時為 true）
+        $this->showCategoryPicker = false;
+    }
+
+    public function closeAccountPicker(): void
+    {
+        $this->showAccountPicker = false;
+        $this->accountPickerTarget = null;
+    }
+
+    /**
+     * 選取帳戶並回填對應欄位。
+     *
+     * 補強：回填「轉入」欄位時，若轉出已選且幣別不同 → 拒填 + warning。
+     * （回填「轉出」時，仍由既有 updatedFromAccountId() 負責幣別檢查，不重複。）
+     */
+    public function selectAccount(int $accountId): void
+    {
+        $target = $this->accountPickerTarget;
+
+        if (!$target) {
+            $this->closeAccountPicker();
+            return;
+        }
+
+        // 轉入／範本轉入：先檢查幣別
+        if (in_array($target, ['to', 'templateTo'], true)) {
+            $fromId = $target === 'to' ? $this->fromAccountId : $this->templateFromAccountId;
+            $from = $fromId ? FinancialAccount::where('shop_id', $this->currentShopId())->find($fromId) : null;
+            $to = FinancialAccount::where('shop_id', $this->currentShopId())->find($accountId);
+
+            if ($from && $to && $from->currency !== $to->currency) {
+                // 清空對應 to 欄位，避免殘留不合法組合
+                if ($target === 'to') {
+                    $this->toAccountId = null;
+                } else {
+                    $this->templateToAccountId = null;
+                }
+                $this->warning(sprintf(
+                    '已清除轉入帳戶：%s 與 %s 幣別不同，無法直接轉帳',
+                    $from->currency,
+                    $to->currency
+                ));
+                $this->closeAccountPicker();
+                return;
+            }
+        }
+
+        // 回填
+        match ($target) {
+            'from' => $this->fromAccountId = $accountId,
+            'to' => $this->toAccountId = $accountId,
+            'templateFrom' => $this->templateFromAccountId = $accountId,
+            'templateTo' => $this->templateToAccountId = $accountId,
+            default => null,
+        };
+
+        $this->closeAccountPicker();
     }
 
     public function getSelectedCategoryProperty()
