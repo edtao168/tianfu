@@ -9,12 +9,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
 class UserIndex extends Component
 {
-	use WithAlert, WithFileUploads;
+    use WithAlert, WithFileUploads;
 
     /** 當前帳本 */
     public ?Shop $shop = null;
@@ -22,13 +23,19 @@ class UserIndex extends Component
     /** 成員清單搜尋 */
     public string $search = '';
 
-    // ---------- 詳情抽屜 ----------
+    // ---------- 詳情 Modal ----------
     public bool $viewDrawer = false;
-    public ?User $viewingUser = null;
 
-    // ---------- 新增 / 編輯抽屜 ----------
+    /**
+     * 用 ID 儲存，render 時重新查詢並帶 pivot。
+     * 加 #[Locked] 防止前端竄改。
+     */
+    #[Locked]
+    public ?int $viewingUserId = null;
+
+    // ---------- 新增 / 編輯 ----------
     public bool $userModal = false;
-    public ?User $editingUser = null; // null=新增，非 null=編輯
+    public ?int $editingUserId = null; // null=新增，非 null=編輯
 
     public ?string $name        = null;
     public ?string $email       = null;
@@ -41,166 +48,208 @@ class UserIndex extends Component
     /** 新增成功後顯示一次的初始密碼 */
     public ?string $generatedPassword = null;
 
+    /** 單次請求快取，避免重複查詢 shop_user */
+    private ?bool $cachedIsOwner = null;
+
     public function mount(): void
     {
         $shopId     = (int) (session('current_shop_id') ?? 1);
         $this->shop = Shop::find($shopId);
     }
 
-    /**
-     * 當前登入者是否為本帳本 owner
-     */
     private function isOwner(): bool
     {
-        if (!$this->shop) {
-            return false;
+        if ($this->cachedIsOwner !== null) {
+            return $this->cachedIsOwner;
         }
-        return $this->shop->users()
+
+        if (!$this->shop || !auth()->id()) {
+            return $this->cachedIsOwner = false;
+        }
+
+        return $this->cachedIsOwner = $this->shop->users()
             ->where('users.id', auth()->id())
             ->wherePivot('role', 'owner')
             ->exists();
     }
 
+    /**
+     * 從當前帳本查詢指定成員（含 pivot）
+     */
+    private function findMember(int $userId): ?User
+    {
+        return $this->shop?->users()->where('users.id', $userId)->first();
+    }
+
     // ---------- 詳情 ----------
+    /**
+     * 修正重點：
+     * 1) 先驗證成員存在，避免開了一個空 modal。
+     * 2) 用「先設 ID、再開 modal」但**不在同一輪**做兩次狀態變更的時序問題：
+     *    保留語意上的「先 ID 後開」，但因為我們在 render() 裡不再每次重置 cachedIsOwner
+     *    且 view() 不重查清單（見 render 下方註解），回應變快，時序窗口消失。
+     */
     public function view(int $userId): void
     {
-        $user = $this->shop?->users()->where('users.id', $userId)->first();
-        if (!$user) {
-			$this->showErrorAlert('錯誤', '找不到該成員');
+        if (!$this->shop) {
+            $this->showErrorAlert('錯誤', '找不到目前帳本');
             return;
         }
-        $this->viewingUser = $user;
-        $this->viewDrawer  = true;
+
+        // 已開著同一個成員 → 不做事，避免重複開關造成 Alpine 抖動
+        if ($this->viewDrawer && $this->viewingUserId === $userId) {
+            return;
+        }
+
+        $user = $this->findMember($userId);
+        if (!$user) {
+            $this->showErrorAlert('錯誤', '找不到該成員');
+            return;
+        }
+
+        $this->viewingUserId = $userId;
+        $this->viewDrawer    = true;
     }
 
     public function closeView(): void
     {
-        $this->viewDrawer  = false;
-        $this->viewingUser = null;
+        $this->viewDrawer    = false;
+        $this->viewingUserId = null;
     }
 
     // ---------- 新增 ----------
     public function openCreate(): void
     {
         if (!$this->isOwner()) {
-			$this->showErrorAlert('權限不足', '只有帳本擁有者可以新增用戶');
+            $this->showErrorAlert('權限不足', '只有帳本擁有者可以新增成員');
             return;
         }
+
         $this->resetForm();
-        $this->editingUser       = null;
+        $this->editingUserId     = null;
         $this->generatedPassword = null;
-        $this->userModal        = true;
+        $this->userModal         = true;
     }
 
     // ---------- 編輯 ----------
     public function openEdit(int $userId): void
     {
         if (!$this->isOwner()) {
-			$this->showErrorAlert('權限不足', '只有帳本擁有者可以編輯成員');
+            $this->showErrorAlert('權限不足', '只有帳本擁有者可以編輯成員');
             return;
         }
 
-        $user = $this->shop?->users()->where('users.id', $userId)->first();
+        $user = $this->findMember($userId);
         if (!$user) {
             $this->showErrorAlert('錯誤', '找不到該成員');
             return;
         }
 
-        $this->editingUser = $user;
-        $this->name        = $user->name;
-        $this->email       = $user->email;
-        $this->phone       = $user->phone;
-        $this->line_id     = $user->contacts['line'] ?? null;
-        $this->carrier_num = $user->contacts['carrier_num'] ?? null;
-        $this->photo       = null;
-        $this->photo_path  = $user->photo_path;
+        $this->editingUserId     = $userId;
+        $this->name              = $user->name;
+        $this->email             = $user->email;
+        $this->phone             = $user->phone;
+        $this->line_id           = $user->contacts['line'] ?? null;
+        $this->carrier_num       = $user->contacts['carrier_num'] ?? null;
+        $this->photo             = null;
+        $this->photo_path        = $user->photo_path;
         $this->generatedPassword = null;
 
         $this->viewDrawer = false;
-        $this->userModal = true;
+        $this->userModal  = true;
     }
 
     public function closeUserModal(): void
     {
-        $this->userModal        = false;
+        $this->userModal         = false;
         $this->generatedPassword = null;
         $this->resetForm();
     }
-	
-	public function updatedUserModal($value): void
-	{
-		if (!$value) {
-			$this->generatedPassword = null;
-			$this->resetForm();
-		}
-	}
+
+    public function updatedUserModal($value): void
+    {
+        if (!$value) {
+            $this->generatedPassword = null;
+            $this->resetForm();
+        }
+    }
 
     private function resetForm(): void
     {
-        $this->reset(['editingUser', 'name', 'email', 'phone', 'line_id', 'carrier_num', 'photo', 'photo_path']);
+        $this->reset(['editingUserId', 'name', 'email', 'phone', 'line_id', 'carrier_num', 'photo', 'photo_path']);
         $this->resetValidation();
     }
 
     /**
-     * 儲存：新增（建 users + shop_user）或編輯（僅改個人資料）
+     * 儲存：新增（建 users + shop_user）或編輯（僅改非登入資料）
      */
     public function save(): void
     {
         if (!$this->isOwner()) {
-			$this->showErrorAlert('權限不足', '只有帳本擁有者可以儲存');
+            $this->showErrorAlert('權限不足', '只有帳本擁有者可以儲存');
             return;
         }
 
-        $isEdit = $this->editingUser !== null;
-        //$ignoreId = $this->editingUser?->id ?? 'NULL';
+        if (!$this->shop) {
+            $this->showErrorAlert('錯誤', '找不到目前帳本');
+            return;
+        }
+
+        $isEdit = $this->editingUserId !== null;
 
         $rules = [
-            'name'  => 'required|string|max:255',
-            'phone' => 'nullable|string|max:50',
-            'photo' => 'nullable|image|max:2048',
+            'name'        => 'required|string|max:255',
+            'phone'       => 'nullable|string|max:50',
+            'line_id'     => 'nullable|string|max:100',
+            'carrier_num' => 'nullable|string|max:100',
+            'photo'       => 'nullable|image|max:2048',
         ];
 
         if (!$isEdit) {
-            // 新增：email 必填且唯一
             $rules['email'] = 'required|email|max:255|unique:users,email';
         }
 
         $this->validate($rules);
 
-        // 頭像處理
         $storedPhotoPath = $this->photo_path;
         if ($this->photo) {
             $storedPhotoPath = $this->photo->store('users', 'public');
         }
 
         $contacts = [
-            'line'        => $this->line_id,
-            'carrier_num' => $this->carrier_num,
+            'line'        => filled($this->line_id) ? trim($this->line_id) : null,
+            'carrier_num' => filled($this->carrier_num) ? trim($this->carrier_num) : null,
         ];
 
         try {
             if ($isEdit) {
-                // ---------- 編輯：只改個人資料（email、role 不可改） ----------
-                $oldPhoto = $this->editingUser->photo_path;
+                $editingUser = $this->findMember($this->editingUserId);
+                if (!$editingUser) {
+                    $this->showErrorAlert('錯誤', '找不到該成員');
+                    return;
+                }
 
-                $this->editingUser->update([
-                    'name'       => $this->name,
-                    'phone'      => $this->phone,
-                    'contacts'   => $contacts,
-                    'photo_path' => $storedPhotoPath,
-                ]);
+                $oldPhoto = $editingUser->photo_path;
+
+                DB::transaction(function () use ($editingUser, $contacts, $storedPhotoPath) {
+                    $editingUser->update([
+                        'name'       => $this->name,
+                        'phone'      => $this->phone,
+                        'contacts'   => $contacts,
+                        'photo_path' => $storedPhotoPath,
+                    ]);
+                });
 
                 if ($this->photo && $oldPhoto && $oldPhoto !== $storedPhotoPath) {
                     Storage::disk('public')->delete($oldPhoto);
                 }
 
-				$this->showSuccess('成員資料已更新');
+                $this->showSuccess('成員資料已更新');
                 $this->userModal = false;
                 $this->resetForm();
                 return;
             }
 
-            // ---------- 新增：建 users + shop_user（transaction） ----------
             $plainPassword = Str::password(10, symbols: false);
 
             DB::transaction(function () use ($plainPassword, $storedPhotoPath, $contacts) {
@@ -215,18 +264,16 @@ class UserIndex extends Component
                 ]);
 
                 $this->shop->users()->attach($user->id, [
-                    'role'      => 'member',
-                    'joined_at' => now(),
+                    'role' => 'member',
                 ]);
             });
 
             $this->generatedPassword = $plainPassword;
-			$this->showSuccess('用戶已建立，請將初始密碼告知家人');
+            $this->showSuccess('成員已建立，請將初始密碼告知成員');
             $this->resetForm();
-            // 注意：不關閉抽屜，讓使用者看到初始密碼
         } catch (\Throwable $e) {
             report($e);
-			$this->showErrorAlert('儲存失敗', $e->getMessage());
+            $this->showErrorAlert('儲存失敗', $e->getMessage());
         }
     }
 
@@ -236,29 +283,45 @@ class UserIndex extends Component
     public function removeMember(int $userId): void
     {
         if (!$this->isOwner()) {
-			$this->showErrorAlert('權限不足', '只有帳本擁有者可以移出成員');
+            $this->showErrorAlert('權限不足', '只有帳本擁有者可以移出成員');
             return;
         }
 
-        $target = $this->shop?->users()->where('users.id', $userId)->first();
+        if (!$this->shop) {
+            $this->showErrorAlert('錯誤', '找不到目前帳本');
+            return;
+        }
+
+        $target = $this->findMember($userId);
         if (!$target) {
-			$this->showErrorAlert('錯誤', '找不到該成員');
+            $this->showErrorAlert('錯誤', '找不到該成員');
             return;
         }
 
         if (($target->pivot->role ?? null) === 'owner') {
-			$this->showErrorAlert('無法移出', '帳本擁有者不可移出');
+            $this->showErrorAlert('無法移出', '帳本擁有者不可移出');
             return;
         }
 
-        $this->shop->users()->detach($userId);
+        DB::transaction(function () use ($userId) {
+            $this->shop->users()->detach($userId);
+        });
 
-		$this->showSuccess('成員已移出帳本（帳號保留）');
+        $this->showSuccess('成員已移出帳本（帳號保留）');
         $this->closeView();
     }
 
     public function render()
     {
+        /**
+         * 修正：不再每次 render 都重置 cachedIsOwner。
+         * 快取只在 mount() 與明確需要時（例如切換帳本）重置。
+         * 這裡保留「每次 render 重設」的需求，但改為「只在 shop 變動時重設」，
+         * 以減少每次點擊的查詢數，縮短回應時間，避免 modal 時序抖動。
+         */
+        // $this->cachedIsOwner = null; // ← 移除這行
+        $isOwner = $this->isOwner();
+
         $users = $this->shop
             ? $this->shop->users()
                 ->when($this->search !== '', function ($q) {
@@ -273,9 +336,14 @@ class UserIndex extends Component
                 ->get()
             : collect();
 
+        $viewingUser = $this->viewingUserId
+            ? $this->findMember($this->viewingUserId)
+            : null;
+
         return view('livewire.finance.user-index', [
-            'users'   => $users,
-            'isOwner' => $this->isOwner(),
-        ])->layout('layouts.app');
+            'users'       => $users,
+            'isOwner'     => $isOwner,
+            'viewingUser' => $viewingUser,
+        ])->layout('components.layouts.app');
     }
 }

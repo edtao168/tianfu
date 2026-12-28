@@ -61,7 +61,7 @@
                         {{-- 點擊右側獨立按鈕時加上 @click.stop 避免事件冒泡觸發兩次編輯 --}}
 						@if($isOwner) 
 							<x-button icon="o-pencil" wire:click="edit({{ $item->id }})" class="btn-sm btn-ghost song-interactive" title="編輯" />
-							<x-button icon="o-trash" wire:click="delete({{ $item->id }})" wire:confirm="確定要刪除這個定期項目嗎？" class="btn-sm btn-ghost text-error song-interactive" title="🗑️ 刪除" />
+							<x-button icon="o-trash" wire:click="delete({{ $item->id }})" wire:confirm="確定要刪除這個定期項目嗎？" class="btn-sm btn-ghost text-error song-interactive" title="刪除" />
 						@endif
                     </div>
                 </div>
@@ -283,8 +283,8 @@
 				{{-- 底部按鈕 --}}
 				<x-slot:actions>
 					<div class="grid grid-cols-2 gap-2 w-full">
-						<x-button label="取消" type="button" @click="$wire.showModal = false" class="btn-sm rounded-xl bg-base-200 hover:bg-base-300 text-base-content song-interactive" />
-						<x-button label="儲存" type="submit" class="btn-sm rounded-xl btn-green song-interactive" spinner="save" />
+						<x-button label="取消" icon="o-x-mark" type="button" @click="$wire.showModal = false" class="btn-sm rounded-xl bg-base-200 hover:bg-base-300 text-base-content song-interactive" />
+						<x-button label="儲存" icon="{{ $editingId ? 'o-check' : 'o-plus' }}" type="submit" class="btn-sm rounded-xl btn-green song-interactive" spinner="save" />
 					</div>
 				</x-slot:actions>
 			</x-form>
