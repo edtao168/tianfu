@@ -26,6 +26,174 @@ class ReportStats extends Component
     public string $assetTab = 'month';
     public bool $showAssetTrend = false;
 
+	// ============================================================
+	// 分幣別年資產趨勢（Small Multiples 用）
+	// ============================================================
+
+	/**
+	 * 各幣別「原幣」年資產趨勢資料（跨年，不換算）。
+	 *
+	 * - years：[$selectedYear - 5 .. $selectedYear]（6 年），跟隨 date-nav 的 $selectedYear
+	 * - 每年年末各幣別所有 active 賬戶餘額合計（原幣）
+	 * - 餘額合計為 0 → data 補 null（斷線）；非 0 → 實際餘額
+	 * - 排序：依「最新年度年末餘額 × 當前匯率」折合本幣佔比由大到小，本幣置首
+	 * - yoy_change_percent：前一年為 0/null → null；否則 (latest - prev) / prev * 100
+	 * - trend：up / down / flat（後端算好）
+	 *
+	 * 注意：排序與 latest_value 的「折合本幣佔比」使用「當前匯率」
+	 *      （CurrencyService::getRate），因專案無歷史匯率表。
+	 *      圖表數值本身為原幣，不受影響。
+	 *
+	 * @return array{years: string[], currencies: array<int, array<string, mixed>>}
+	 */
+	#[Computed]
+	public function currencyYearlyAssetTrendData(): array
+	{
+		$service = app(CurrencyService::class);
+		$baseCurrency = $this->baseCurrency;
+		$baseCode = $baseCurrency->code ?? 'TWD';
+
+		// 1. years 陣列：固定 6 年，跟隨 selectedYear
+		$endYear = $this->selectedYear;
+		$startYear = $endYear - 5;
+		$years = [];
+		for ($y = $startYear; $y <= $endYear; $y++) {
+			$years[] = (string) $y;
+		}
+
+		// 2. 取所有 active 賬戶，依幣別分組
+		$accounts = FinancialAccount::where('shop_id', $this->shopId)
+			->where('is_active', true)
+			->get(['id', 'currency']);
+
+		if ($accounts->isEmpty()) {
+			return ['years' => $years, 'currencies' => []];
+		}
+
+		$accountsByCurrency = $accounts->groupBy('currency');
+
+		// 3. 每個幣別、每年年末餘額合計（原幣）
+		//    年末時間點：該年 12/31 23:59:59
+		$yearEndPoints = [];
+		foreach ($years as $y) {
+			$yearEndPoints[$y] = Carbon::create((int) $y, 12, 31)->endOfDay();
+		}
+
+		$currenciesData = [];
+		foreach ($accountsByCurrency as $code => $accs) {
+			$values = [];
+			$hasNonZero = false;
+
+			foreach ($years as $y) {
+				$tp = $yearEndPoints[$y];
+				$sum = '0.0000';
+				foreach ($accs as $acc) {
+					$bal = $this->getAccountBalanceAt($acc->id, $tp);
+					$sum = bcadd($sum, $bal, 4);
+				}
+
+				if (bccomp($sum, '0.0000', 4) === 0) {
+					$values[] = null; // 方案 1：餘額合計為 0 → null（斷線）
+				} else {
+					$values[] = (float) round((float) $sum, 2);
+					$hasNonZero = true;
+				}
+			}
+
+			if (!$hasNonZero) continue; // 該幣別 6 年全為 0，略過
+
+			$currency = $service->findByCode($code);
+			if (!$currency) continue;
+
+			// latest_value：最後一年（$selectedYear）的值；若為 null 則往前找最後非 null
+			$latestValue = null;
+			for ($i = count($values) - 1; $i >= 0; $i--) {
+				if ($values[$i] !== null) {
+					$latestValue = $values[$i];
+					break;
+				}
+			}
+			$latestValue = $latestValue ?? 0.0;
+
+			// 前一年（years 倒數第二年）的值
+			$prevValue = $values[count($values) - 2] ?? null;
+
+			// yoy_change_percent：前一年為 0/null → null
+			$yoy = null;
+			if ($prevValue !== null && $prevValue != 0) {
+				$yoy = round((($latestValue - $prevValue) / $prevValue) * 100, 2);
+			}
+
+			// trend：後端算好
+			$trend = 'flat';
+			if ($yoy !== null) {
+				if ($yoy > 0) $trend = 'up';
+				elseif ($yoy < 0) $trend = 'down';
+			} elseif ($prevValue === null && $latestValue > 0) {
+				$trend = 'up'; // 前一年無持有，今年新增
+			}
+
+			$currenciesData[] = [
+				'code' => $code,
+				'name' => $currency->name,
+				'symbol' => $currency->symbol,
+				'data' => $values,
+				'latest_value' => $latestValue,
+				'yoy_change_percent' => $yoy,
+				'trend' => $trend,
+				// 排序用：最新年度年末餘額 × 當前匯率（折合本幣）
+				'_sort_base_value' => $this->toBaseForSort((string) $latestValue, $code, $baseCode, $service),
+			];
+		}
+
+		// 4. 排序：折合本幣佔比由大到小，本幣置首
+		usort($currenciesData, function ($a, $b) use ($baseCode) {
+			// 本幣優先
+			$aIsBase = $a['code'] === $baseCode;
+			$bIsBase = $b['code'] === $baseCode;
+			if ($aIsBase !== $bIsBase) return $aIsBase ? -1 : 1;
+			return bccomp($b['_sort_base_value'], $a['_sort_base_value'], 4);
+		});
+
+		// 移除排序用的臨時欄位
+		foreach ($currenciesData as &$c) {
+			unset($c['_sort_base_value']);
+		}
+		unset($c);
+
+		return [
+			'years' => $years,
+			'currencies' => $currenciesData,
+		];
+	}
+
+	/**
+	 * 排序用：將原幣金額以「當前匯率」折合本幣（僅用於排序，不顯示）。
+	 */
+	private function toBaseForSort(string $amount, string $code, string $baseCode, CurrencyService $service): string
+	{
+		if ($code === $baseCode) return $amount;
+		return $service->convertToBase($amount, $code);
+	}
+
+	/**
+	 * 分幣別年資產趨勢的 JS 資料結構（供 renderByData 分流）。
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function getCurrencySmallMultiplesData(): array
+	{
+		$data = $this->currencyYearlyAssetTrendData;
+
+		return [
+			'type' => 'currencySmallMultiples',
+			'isCurrencySmallMultiples' => true,
+			'years' => $data['years'] ?? [],
+			'currencies' => $data['currencies'] ?? [],
+			'labels' => $data['years'] ?? [], // 別名，方便 JS 統一處理
+		];
+	}
+
     /**
      * 幣別篩選：'all' = 合併（本位幣換算）；其他 = 單一幣別原幣不換算
      */
@@ -60,7 +228,7 @@ class ReportStats extends Component
 
     protected function onDateChanged()
     {
-        $this->dispatch('refreshChart', $this->getChartData());
+        $this->dispatchChartRefresh();
     }
 
     // ============================================================
@@ -71,7 +239,7 @@ class ReportStats extends Component
     #[On('modal-closed')]
     public function onDataChanged()
     {
-        $this->dispatch('refreshChart', $this->getChartData());
+        $this->dispatchChartRefresh();
     }
 
     // ============================================================
@@ -118,29 +286,29 @@ class ReportStats extends Component
         }
 
         $this->updateDateMode();
-        $this->dispatch('refreshChart', $this->getChartData());
+        $this->dispatchChartRefresh();
     }
 
     public function updatedTab2()
     {
-        $this->dispatch('refreshChart', $this->getChartData());
+        $this->dispatchChartRefresh();
     }
 
     public function updatedTab3()
     {
         $this->updateDateMode();
-        $this->dispatch('refreshChart', $this->getChartData());
+        $this->dispatchChartRefresh();
     }
 
     public function updatedAssetTab()
     {
         $this->updateDateMode();
-        $this->dispatch('refreshChart', $this->getChartData());
+        $this->dispatchChartRefresh();
     }
 
     public function updatedCurrencyFilter()
     {
-        $this->dispatch('refreshChart', $this->getChartData());
+        $this->dispatchChartRefresh();
     }
 
     /**
@@ -199,7 +367,7 @@ class ReportStats extends Component
     {
         $this->hasUserChangedGranularity = true;
         $this->updateDateMode();
-        $this->dispatch('refreshChart', $this->getChartData());
+        $this->dispatchChartRefresh();
     }
 
     /**
@@ -1274,6 +1442,19 @@ $accounts = $query->get();
         return $result;
     }
 	
+	/**
+	 * 派發圖表重繪事件（同時帶主圖與分幣別 small multiples 資料）。
+	 * 取代原本各處的 $this->dispatch('refreshChart', $this->getChartData())。
+	 */
+	private function dispatchChartRefresh(): void
+	{
+		$this->dispatch('refreshChart', $this->getChartData());
+
+		if ($this->showAssetTrend && $this->currencyFilter === 'all') {
+			$this->dispatch('refreshCurrencyChart', $this->getCurrencySmallMultiplesData());
+		}
+	}
+	
     public function render()
     {
         $parsedDate = $this->parseCurrentDate();
@@ -1299,6 +1480,10 @@ $accounts = $query->get();
             'accountCompositionData' => $this->tab1 === 'account' ? $this->accountCompositionData : null,
             'accountTrendData' => $this->tab1 === 'account' ? $this->accountTrendData : null,
             'effectBreakdown' => $this->showAssetTrend ? $this->assetEffectBreakdown : null,
+			// 分幣別年資產趨勢（僅總資產分頁 + 合併模式）
+			'currencyChartData' => ($this->showAssetTrend && $this->currencyFilter === 'all')
+				? $this->getCurrencySmallMultiplesData()
+				: null,
         ])->layout('components.layouts.app');
     }
 }

@@ -338,6 +338,38 @@
             @endif
         </div>
 
+		{{-- ============================================================ --}}
+		{{-- 分幣別原幣年資產趨勢（Small Multiples，僅合併模式） --}}
+		{{-- ============================================================ --}}
+		@if($showAssetTrend && $currencyFilter === 'all')
+			<div class="lg:col-span-12 bg-base-100 border border-base-300/70 rounded-2xl backdrop-blur-md shadow-sm p-4 relative">
+				<div class="flex items-center justify-between mb-3">
+					<h3 class="font-bold text-xs tracking-widest text-base-content/70">
+						📊 各幣別原幣年資產趨勢
+					</h3>
+					<span class="text-[10px] text-base-content/40">
+						佔比依當前匯率估算
+					</span>
+				</div>
+
+				{{-- 局部 loading 遮罩 --}}
+				<div wire:loading.flex
+					 wire:target="currentDate, assetTab, currencyFilter"
+					 class="absolute inset-0 z-20 items-center justify-center bg-base-100/70 backdrop-blur-[2px] rounded-2xl">
+					<div class="flex flex-col items-center gap-2">
+						<span class="loading loading-spinner loading-md text-base-content/70"></span>
+						<span class="text-xs font-medium text-base-content/60">資料計算中...</span>
+					</div>
+				</div>
+
+				<div id="currencySmallMultiplesContainer"
+					 class="grid grid-cols-1 gap-3"
+					 style="min-height: 120px;">
+					{{-- JS 動態插入卡片 --}}
+				</div>
+			</div>
+		@endif
+
 		{{--
 			交易效應 vs 匯率效應分解
 			期間變動 = 期末總資產（本位幣） - 期初總資產（本位幣）
@@ -1066,7 +1098,8 @@ document.addEventListener('livewire:init', function () {
         // 用 rAF 讓遮罩先渲染，再執行可能耗時的重繪
         requestAnimationFrame(() => {
             try {
-                if (data.isSmallMultiples) renderSmallMultiples(data);
+                if (data.isCurrencySmallMultiples) renderCurrencySmallMultiples(data);
+				else if (data.isSmallMultiples) renderSmallMultiples(data);
                 else renderChart(data);
             } finally {
                 // 再一個 rAF 確保 chart 已繪製到畫布
@@ -1075,10 +1108,324 @@ document.addEventListener('livewire:init', function () {
         });
     }
 
+	// ============================================================
+	// 分幣別原幣年資產趨勢（Small Multiples）
+	// ============================================================
+
+	// 狀態：獨立於既有 smallMultiplesMap / chartInstance
+	const currencyChartsMap = new Map(); // key = currency code, value = Chart
+	let currencyRenderMode = null; // 'currency' | null
+
+	/**
+	 * 取得幣別語意色（依 trend）— 沿用宋色（colors.css 的 --song-jade / --song-rose）
+	 */
+	function getCurrencyTrendColor(trend) {
+		const palette = getSongPalette();
+		const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+		if (trend === 'up')   return isDark ? '#7A9484' : '#5E7A6B'; // --song-jade
+		if (trend === 'down') return isDark ? '#C0736F' : '#A64B4B'; // --song-rose
+		return palette.primary; // flat → primary
+	}
+
+	/**
+	 * YoY badge 的 class（宋色語意）
+	 */
+	function getYoyBadgeClass(yoy) {
+		if (yoy === null) return 'bg-base-300/60 text-base-content/50';
+		if (yoy > 0) return 'bg-tx-income/10 text-tx-income';
+		if (yoy < 0) return 'bg-tx-expense/10 text-tx-expense';
+		return 'bg-base-300/60 text-base-content/50';
+	}
+
+	function getYoyBadgeText(yoy) {
+		if (yoy === null) return '—';
+		if (yoy > 0) return `+${yoy}%`;
+		return `${yoy}%`;
+	}
+
+	/**
+	 * 銷毀所有幣別 small multiples
+	 */
+	function destroyCurrencySmallMultiples() {
+		currencyChartsMap.forEach(c => c.destroy());
+		currencyChartsMap.clear();
+		const container = document.getElementById('currencySmallMultiplesContainer');
+		if (container) container.innerHTML = '';
+	}
+
+	/**
+	 * 自繪首末節點標註 + 期初水位虛線
+	 */
+	function drawCurrencyAnnotations(chart, values, symbol) {
+		const canvas = chart.canvas;
+		const card = canvas.closest('[data-currency-key]');
+		if (!card) return;
+
+		card.querySelectorAll('.currency-annotation').forEach(el => el.remove());
+
+		const meta = chart.getDatasetMeta(0);
+		if (!meta || !meta.data) return;
+
+		const wrapper = canvas.parentElement;
+		if (!wrapper) return;
+		wrapper.style.position = 'relative';
+
+		const firstIdx = values.findIndex(v => v !== null);
+		let lastIdx = -1;
+		for (let i = values.length - 1; i >= 0; i--) {
+			if (values[i] !== null) { lastIdx = i; break; }
+		}
+		if (firstIdx === -1) return;
+
+		// 期初水位虛線（首個非 null 值）
+		const firstPoint = meta.data[firstIdx];
+		if (firstPoint) {
+			const line = document.createElement('div');
+			line.className = 'currency-annotation absolute pointer-events-none';
+			line.style.left = '0';
+			line.style.right = '0';
+			line.style.top = firstPoint.y + 'px';
+			line.style.borderTop = '1px dashed rgba(120, 113, 108, 0.35)';
+			wrapper.appendChild(line);
+		}
+
+		// 首末數值標註
+		const idxs = [firstIdx];
+		if (lastIdx !== -1 && lastIdx !== firstIdx) idxs.push(lastIdx);
+
+		idxs.forEach((idx) => {
+			const point = meta.data[idx];
+			if (!point) return;
+			const label = document.createElement('div');
+			label.className = 'currency-annotation absolute pointer-events-none text-[9px] font-mono font-bold text-base-content/70';
+			label.style.left = point.x + 'px';
+			label.style.top = (point.y - 14) + 'px';
+			label.style.transform = 'translateX(-50%)';
+			label.textContent = symbol + Number(values[idx]).toLocaleString();
+			wrapper.appendChild(label);
+		});
+	}
+
+	/**
+	 * 渲染分幣別 small multiples
+	 */
+	function renderCurrencySmallMultiples(data) {
+		const container = document.getElementById('currencySmallMultiplesContainer');
+		if (!container) return;
+
+		// 若從其他模式切過來，清掉主圖（不影響既有 smallMultiplesMap）
+		if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+		if (currentRenderMode === 'multi') { destroySmallMultiples(); }
+		currentRenderMode = null;
+
+		currencyRenderMode = 'currency';
+
+		const palette = getSongPalette();
+		const years = data.years || [];
+		const currencies = data.currencies || [];
+
+		// 空資料
+		if (currencies.length === 0) {
+			destroyCurrencySmallMultiples();
+			container.innerHTML = `
+				<div class="flex flex-col items-center justify-center py-12 text-base-content/40">
+					<span class="text-3xl mb-2">📭</span>
+					<span class="text-sm">暫無各幣別資產數據</span>
+				</div>`;
+			return;
+		}
+
+		// 移除本次不存在的幣別
+		const nextKeys = new Set(currencies.map(c => c.code));
+		for (const [code, chart] of currencyChartsMap.entries()) {
+			if (!nextKeys.has(code)) {
+				chart.destroy();
+				currencyChartsMap.delete(code);
+				const card = container.querySelector(`[data-currency-key="${CSS.escape(code)}"]`);
+				if (card) card.remove();
+			}
+		}
+
+		currencies.forEach((c) => {
+			let chart = currencyChartsMap.get(c.code);
+			const color = getCurrencyTrendColor(c.trend);
+
+			if (!chart) {
+				// 建立卡片
+				const card = document.createElement('div');
+				card.className = 'bg-base-200/50 border border-base-300/60 rounded-xl p-3';
+				card.dataset.currencyKey = c.code;
+				card.dataset.trend = c.trend;
+				card.innerHTML = `
+					<div class="flex justify-between items-center mb-2">
+						<span class="text-xs font-bold text-base-content/80 flex items-center gap-1.5">
+							<span class="inline-block w-2 h-2 rounded-full currency-dot"></span>
+							<span class="currency-name"></span>
+						</span>
+						<span class="currency-meta flex items-center gap-1.5"></span>
+					</div>
+					<div style="height: 150px; position: relative;">
+						<canvas></canvas>
+					</div>
+				`;
+				card.querySelector('.currency-name').textContent = `${c.code} (${c.name})`;
+				card.querySelector('.currency-dot').style.background = color;
+
+				const metaEl = card.querySelector('.currency-meta');
+				const latestText = document.createElement('span');
+				latestText.className = 'text-[10px] text-base-content/70 font-mono currency-latest';
+				latestText.textContent = `${c.symbol}${Number(c.latest_value).toLocaleString()}`;
+				metaEl.appendChild(latestText);
+
+				const badge = document.createElement('span');
+				badge.className = 'currency-yoy text-[9px] font-bold px-1.5 py-0.5 rounded ' + getYoyBadgeClass(c.yoy_change_percent);
+				badge.textContent = getYoyBadgeText(c.yoy_change_percent);
+				metaEl.appendChild(badge);
+
+				container.appendChild(card);
+
+				const canvasEl = card.querySelector('canvas');
+				const ctx = canvasEl.getContext('2d');
+
+				chart = new Chart(ctx, {
+					type: 'line',
+					data: {
+						labels: years,
+						datasets: [{
+							data: c.data,
+							borderColor: color,
+							backgroundColor: color + '26',
+							borderWidth: 2,
+							fill: true,
+							tension: 0.4,
+							spanGaps: false,
+							pointRadius: 2,
+							pointBackgroundColor: color,
+							pointBorderWidth: 0,
+						}]
+					},
+					options: {
+						responsive: true,
+						maintainAspectRatio: false,
+						animation: false,
+						interaction: { mode: 'index', intersect: false },
+						plugins: {
+							legend: { display: false },
+							tooltip: {
+								backgroundColor: 'rgba(20, 18, 18, 0.9)',
+								titleColor: '#FAF9F6',
+								bodyColor: '#E7E5E4',
+								callbacks: {
+									label: (ctx) => {
+										const v = ctx.parsed.y;
+										if (v === null) return ` ${c.symbol}—`;
+										return ` ${c.symbol}${Number(v).toLocaleString()}`;
+									}
+								}
+							}
+						},
+						scales: {
+							y: {
+								beginAtZero: false,
+								grace: '10%',
+								grid: { color: palette.grid },
+								ticks: {
+									color: palette.text + '60',
+									font: { size: 9, family: 'mono' },
+									maxTicksLimit: 4,
+									callback: (v) => formatAxisTick(v, { unit: 'wan' }),
+								},
+								afterFit: (scale) => { scale.width = 44; },
+							},
+							x: {
+								grid: { display: false },
+								ticks: {
+									color: palette.text + '60',
+									font: { size: 9 },
+									maxTicksLimit: 6,
+								}
+							}
+						},
+						onClick: (evt, elements) => {
+							if (elements.length > 0) {
+								syncCurrencyTooltip(elements[0].index);
+							}
+						},
+						onHover: (evt, elements) => {
+							if (elements.length > 0 && !isTouchDevice()) {
+								syncCurrencyTooltip(elements[0].index);
+							}
+						},
+					}
+				});
+
+				currencyChartsMap.set(c.code, chart);
+
+				requestAnimationFrame(() => {
+					drawCurrencyAnnotations(chart, c.data, c.symbol);
+				});
+			} else {
+				// 既有圖：更新資料與顏色
+				chart.data.labels = years;
+				chart.data.datasets[0].data = c.data;
+				chart.data.datasets[0].borderColor = color;
+				chart.data.datasets[0].backgroundColor = color + '26';
+				chart.data.datasets[0].pointBackgroundColor = color;
+				chart.update('none');
+
+				const card = chart.canvas.closest('[data-currency-key]');
+				if (card) {
+					card.dataset.trend = c.trend;
+					card.querySelector('.currency-dot').style.background = color;
+					card.querySelector('.currency-latest').textContent =
+						`${c.symbol}${Number(c.latest_value).toLocaleString()}`;
+					const badge = card.querySelector('.currency-yoy');
+					if (badge) {
+						badge.className = 'currency-yoy text-[9px] font-bold px-1.5 py-0.5 rounded ' + getYoyBadgeClass(c.yoy_change_percent);
+						badge.textContent = getYoyBadgeText(c.yoy_change_percent);
+					}
+				}
+
+				requestAnimationFrame(() => {
+					drawCurrencyAnnotations(chart, c.data, c.symbol);
+				});
+			}
+		});
+
+		// 依 currencies 順序重排卡片
+		currencies.forEach((c) => {
+			const card = container.querySelector(`[data-currency-key="${CSS.escape(c.code)}"]`);
+			if (card) container.appendChild(card);
+		});
+	}
+
+	/**
+	 * 同步所有幣別卡片的 Tooltip（依 dataIndex）
+	 */
+	let currencyTooltipSyncLock = false;
+	function syncCurrencyTooltip(dataIndex) {
+		if (currencyTooltipSyncLock) return;
+		currencyTooltipSyncLock = true;
+		currencyChartsMap.forEach((chart) => {
+			if (!chart || !chart.data.labels || dataIndex >= chart.data.labels.length) return;
+			const meta = chart.getDatasetMeta(0);
+			if (!meta || !meta.data || !meta.data[dataIndex]) return;
+			chart.tooltip.setActiveElements([{ datasetIndex: 0, index: dataIndex }], { x: 0, y: 0 });
+			chart.update('none');
+		});
+		setTimeout(() => { currencyTooltipSyncLock = false; }, 80);
+	}
+
+	function isTouchDevice() {
+		return window.matchMedia('(hover: none)').matches || 'ontouchstart' in window;
+	}
+
     // ===== 初始化 =====
     setTimeout(function() {
         const initialData = @json($chartData ?? null);
-        renderByData(initialData);
+        renderByData(initialData);		
+		const initialCurrencyData = @json($currencyChartData ?? null);
+		if (initialCurrencyData) renderCurrencySmallMultiples(initialCurrencyData);
 
         Livewire.on('refreshChart', (data) => {
             if (data && data[0]) renderByData(data[0]);
@@ -1089,6 +1436,10 @@ document.addEventListener('livewire:init', function () {
 				smallMultiplesMap.forEach(c => c.resize());
 			});
         });
+		
+		Livewire.on('refreshCurrencyChart', (data) => {
+			if (data && data[0]) renderCurrencySmallMultiples(data[0]);
+		});
 
         // 主題切換：重建（顏色需重算），但保留結構
         const observer = new MutationObserver(() => {
@@ -1099,6 +1450,28 @@ document.addEventListener('livewire:init', function () {
                 if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
                 currentRenderMode = null;
                 renderByData(fresh);
+				// ★ 幣別 small multiples 只重建顏色（用現有 chart 的 data，不依賴 json 初始快照）
+				if (currencyChartsMap.size > 0) {
+					const palette = getSongPalette();
+					currencyChartsMap.forEach((chart) => {
+						const card = chart.canvas.closest('[data-currency-key]');
+						const trend = card?.dataset.trend || 'flat';
+						const color = getCurrencyTrendColor(trend);
+						chart.data.datasets[0].borderColor = color;
+						chart.data.datasets[0].backgroundColor = color + '26';
+						chart.data.datasets[0].pointBackgroundColor = color;
+						chart.options.scales.y.grid.color = palette.grid;
+						chart.options.scales.y.ticks.color = palette.text + '60';
+						chart.options.scales.x.ticks.color = palette.text + '60';
+						chart.update('none');
+						if (card) {
+							card.querySelector('.currency-dot').style.background = color;
+							const values = chart.data.datasets[0].data;
+							const symbol = card.querySelector('.currency-latest')?.textContent?.match(/^[^\d-]+/)?.[0] || '';
+							requestAnimationFrame(() => drawCurrencyAnnotations(chart, values, symbol));
+						}
+					});
+				}
             }
         });
         observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
@@ -1110,6 +1483,7 @@ document.addEventListener('livewire:init', function () {
             resizeTimer = setTimeout(() => {
                 if (chartInstance) chartInstance.resize();
                 smallMultiplesMap.forEach(c => c.resize());
+				currencyChartsMap.forEach(c => c.resize());
             }, 250);
         });
     }, 100);
