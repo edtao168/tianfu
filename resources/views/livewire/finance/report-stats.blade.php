@@ -302,40 +302,45 @@
                      class="w-full grid grid-cols-1 gap-3 relative z-10"
                      style="max-height: 520px; overflow-y: auto;"></div>
             @else
-                <div class="w-full max-w-[320px] relative z-10 aspect-square">
-					<canvas id="financeChart" style="width: 100%;"></canvas>
-                    @if($tab1 === 'category' && !$showAssetTrend)
-                        <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none mt-4">
-                            <span class="text-xs text-base-content/50 font-bold tracking-widest">總額</span>
-                            <span class="text-lg font-black text-base-content font-mono" id="chartCenterTotal">{{ $this->categoryData['total'] ?? '0.00' }}</span>
-                        </div>
-                    @endif
-                    @if($showAssetTrend)
-						<div class="absolute top-2 right-2 text-[10px] text-base-content/40 font-mono">
-							{{ $currencyFilter === 'all' ? ($baseCurrency->code ?? 'TWD') : $currencyFilter }}
-						</div>
-						{{-- 總資產中心文字（無資料時顯示 0.00） --}}
-						@php
-							$assetChartEmpty = empty($this->assetTrendData)
-								|| (is_array($this->assetTrendData) && isset($this->assetTrendData['mode']) && empty($this->assetTrendData['series']));
-						@endphp
-						<div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none mt-4">
-							<span class="text-xs text-base-content/50 font-bold tracking-widest">總資產</span>
-							<span class="text-lg font-black text-base-content font-mono">
-								{{ $assetChartEmpty ? '0.00' : '' }}
+				@if($showAssetTrend)
+					{{-- 總資產合併圖：比照分幣別卡片結構（卡片標頭 + 橫向圖表） --}}
+					<div class="w-full relative z-10">
+						<div class="flex justify-between items-center mb-2">
+							<span class="text-[13px] font-bold text-base-content/80 flex items-center gap-1.5">
+								<span class="inline-block w-2 h-2 rounded-full bg-base-content/60"></span>
+								<span>總資產</span>
+							</span>
+							<span class="flex items-center gap-1.5 text-[10px] text-base-content/40 font-mono">
+								@if($currencyFilter === 'all')
+									<span class="text-[9px] text-base-content/30">佔比依當前匯率估算</span>
+								@endif
+								<span>{{ $currencyFilter === 'all' ? ($baseCurrency->code ?? 'TWD') : $currencyFilter }}</span>
 							</span>
 						</div>
-					@endif
-                    @if($tab1 === 'account' && $tab2 === 'composition')
-                        <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none mt-4">
-                            <span class="text-xs text-base-content/50 font-bold tracking-widest">總資產</span>
-                            <span class="text-lg font-black text-base-content font-mono" id="chartCenterTotal">
-                                {{ $accountCompositionData['total'] ?? '0.00' }}
-                            </span>
-                        </div>
-                    @endif
-                </div>
-            @endif
+						<div style="height: 150px; position: relative;">
+							<canvas id="financeChart"></canvas>
+						</div>
+					</div>
+				@else
+					<div class="w-full max-w-[320px] relative z-10 aspect-square">
+						<canvas id="financeChart" style="width: 100%;"></canvas>
+						@if($tab1 === 'category' && !$showAssetTrend)
+							<div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none mt-4">
+								<span class="text-xs text-base-content/50 font-bold tracking-widest">總額</span>
+								<span class="text-lg font-black text-base-content font-mono" id="chartCenterTotal">{{ $this->categoryData['total'] ?? '0.00' }}</span>
+							</div>
+						@endif
+						@if($tab1 === 'account' && $tab2 === 'composition')
+							<div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none mt-4">
+								<span class="text-xs text-base-content/50 font-bold tracking-widest">總資產</span>
+								<span class="text-lg font-black text-base-content font-mono" id="chartCenterTotal">
+									{{ $accountCompositionData['total'] ?? '0.00' }}
+								</span>
+							</div>
+						@endif
+					</div>
+				@endif
+			@endif
         </div>
 
 		{{-- ============================================================ --}}
@@ -345,11 +350,8 @@
 			<div class="lg:col-span-12 bg-base-100 border border-base-300/70 rounded-2xl backdrop-blur-md shadow-sm p-4 relative">
 				<div class="flex items-center justify-between mb-3">
 					<h3 class="font-bold text-xs tracking-widest text-base-content/70">
-						📊 各幣別原幣年資產趨勢
+						📊 各幣別原幣月資產趨勢
 					</h3>
-					<span class="text-[10px] text-base-content/40">
-						佔比依當前匯率估算
-					</span>
 				</div>
 
 				{{-- 局部 loading 遮罩 --}}
@@ -723,6 +725,18 @@ document.addEventListener('livewire:init', function () {
             assetLine: '#818cf8',
         };
     };
+	
+	// 幣別主題色（business.currency_theme_map）→ hex
+	const CURRENCY_THEME_HEX = {
+		blue:   '#38bdf8',
+		red:    '#f43f5e',
+		green:  '#34d399',
+		purple: '#8b5cf6',
+		orange: '#fbbf24',
+	};
+
+	// 線條上的小點統一深灰
+	const CURRENCY_POINT_COLOR = '#57534e';
 
     // ===== 狀態管理 =====
     let chartInstance = null;
@@ -749,31 +763,6 @@ document.addEventListener('livewire:init', function () {
 		if (abs >= 1e6) return (value / 1e6).toFixed(1) + 'M';
 		if (abs >= 1e3) return (value / 1e3).toFixed(0) + 'K';
 		return value;
-	}
-
-	function buildScales(palette, opts = {}) {
-		const isStock = opts.isStock === true; // 總資產 / 賬戶趨勢
-		const y = {
-			beginAtZero: false,
-			grid: { color: palette.grid },
-			ticks: {
-				color: palette.text + '90',
-				font: { size: 10, family: 'mono' },
-				maxTicksLimit: isStock ? 8 : 6,
-				callback: (v) => formatAxisTick(v, { unit: isStock ? 'stock' : null }),
-			},
-		};
-		if (opts.suggestedMin !== undefined) y.suggestedMin = opts.suggestedMin;
-		if (opts.suggestedMax !== undefined) y.suggestedMax = opts.suggestedMax;
-		if (isStock) y.grace = '5%';
-
-		return {
-			y,
-			x: {
-				grid: { display: false },
-				ticks: { color: palette.text + '90', font: { size: 10 }, maxTicksLimit: 15 },
-			},
-		};
 	}
 
     function buildTooltipConfig(data, isPie) {
@@ -875,7 +864,9 @@ document.addEventListener('livewire:init', function () {
                     suggestedMax: data.suggestedMax,
                 });
             }
+
             chartInstance.update('none');
+			
             // 重新量測容器與圖例，修正 maintainAspectRatio 下的高度失真
             requestAnimationFrame(() => chartInstance.resize());
             return;
@@ -912,8 +903,171 @@ document.addEventListener('livewire:init', function () {
             });
         }
 
-        chartInstance = new Chart(ctx, config);
+		chartInstance = new Chart(ctx, config);
     }   // ← renderChart 結束
+	
+	/**
+	 * 總資產合併單線圖（比照分幣別卡片配置）。
+	 * 獨立於 renderChart，不影響 category / trend / account composition。
+	 */
+	function renderAssetLineChart(data) {
+		const canvasEl = document.getElementById('financeChart');
+		if (!canvasEl) return;
+
+		const ctx = canvasEl.getContext('2d');
+		const palette = getSongPalette();
+		const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+
+		// trend 語意色（合併圖無單一幣別，用 trend 色）
+		const trendColor = data.trend === 'up'
+			? (isDark ? '#7A9484' : '#5E7A6B')
+			: (data.trend === 'down'
+				? (isDark ? '#C0736F' : '#A64B4B')
+				: palette.primary);
+
+		// 無資料
+		if (!data.labels || data.labels.length === 0 || !data.values) {
+			if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+			chartInstance = new Chart(ctx, {
+				type: 'line',
+				data: { labels: [], datasets: [] },
+				options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { enabled: false } } }
+			});
+			return;
+		}
+
+		const dataset = {
+			data: data.values,
+			borderColor: trendColor,
+			backgroundColor: trendColor + '26',
+			borderWidth: 2,
+			fill: true,
+			tension: 0.4,
+			spanGaps: false,
+			pointRadius: 2,
+			pointBackgroundColor: CURRENCY_POINT_COLOR,
+			pointBorderWidth: 0,
+		};
+
+		const options = {
+			responsive: true,
+			maintainAspectRatio: false,
+			animation: false,
+			interaction: { mode: 'index', intersect: false },
+			plugins: {
+				legend: { display: false },
+				tooltip: {
+					backgroundColor: 'rgba(20, 18, 18, 0.9)',
+					titleColor: '#FAF9F6',
+					bodyColor: '#E7E5E4',
+					callbacks: {
+						label: (ctx) => {
+							const v = ctx.parsed.y;
+							if (v === null) return ` ${data.unit || ''}—`;
+							return ` ${data.unit || ''}${Number(v).toLocaleString()}`;
+						}
+					}
+				}
+			},
+			scales: {
+				y: {
+					beginAtZero: false,
+					grace: '10%',
+					grid: { color: palette.grid },
+					ticks: {
+						color: palette.text + '60',
+						font: { size: 9, family: 'mono' },
+						maxTicksLimit: 4,
+						callback: (v) => formatAxisTick(v, { unit: 'wan' }),
+					},
+					afterFit: (scale) => { scale.width = 44; },
+				},
+				x: {
+					grid: { display: false },
+					ticks: {
+						color: palette.text + '60',
+						font: { size: 9 },
+						maxTicksLimit: 6,
+					}
+				}
+			}
+		};
+
+		// 既有實例且類型相同 → update
+		if (chartInstance && chartInstance.config.type === 'line') {
+			chartInstance.data.labels = data.labels;
+			chartInstance.data.datasets = [dataset];
+			chartInstance.options = { ...chartInstance.options, ...options };
+			chartInstance.update('none');
+			requestAnimationFrame(() => {
+				chartInstance.resize();
+				drawAssetAnnotations(chartInstance, data.values, data.unit || '');
+			});
+			return;
+		}
+
+		// 重建
+		if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+		chartInstance = new Chart(ctx, {
+			type: 'line',
+			data: { labels: data.labels, datasets: [dataset] },
+			options
+		});
+
+		requestAnimationFrame(() => {
+			drawAssetAnnotations(chartInstance, data.values, data.unit || '');
+		});
+	}
+
+	/**
+	 * 總資產合併圖的首末標註 + 期初虛線（比照分幣別圖）
+	 */
+	function drawAssetAnnotations(chart, values, symbol) {
+		const canvas = chart.canvas;
+		if (!canvas) return;
+		const wrapper = canvas.parentElement;
+		if (!wrapper) return;
+		wrapper.style.position = 'relative';
+
+		wrapper.querySelectorAll('.asset-annotation').forEach(el => el.remove());
+
+		const meta = chart.getDatasetMeta(0);
+		if (!meta || !meta.data) return;
+
+		const firstIdx = values.findIndex(v => v !== null && v !== undefined);
+		let lastIdx = -1;
+		for (let i = values.length - 1; i >= 0; i--) {
+			if (values[i] !== null && values[i] !== undefined) { lastIdx = i; break; }
+		}
+		if (firstIdx === -1) return;
+
+		// 期初虛線
+		const firstPoint = meta.data[firstIdx];
+		if (firstPoint) {
+			const line = document.createElement('div');
+			line.className = 'asset-annotation absolute pointer-events-none';
+			line.style.left = '0';
+			line.style.right = '0';
+			line.style.top = firstPoint.y + 'px';
+			line.style.borderTop = '1px dashed rgba(120, 113, 108, 0.35)';
+			wrapper.appendChild(line);
+		}
+
+		// 首末標註
+		const idxs = [firstIdx];
+		if (lastIdx !== -1 && lastIdx !== firstIdx) idxs.push(lastIdx);
+		idxs.forEach((idx) => {
+			const point = meta.data[idx];
+			if (!point) return;
+			const label = document.createElement('div');
+			label.className = 'asset-annotation absolute pointer-events-none text-[9px] font-mono font-bold text-base-content/70';
+			label.style.left = point.x + 'px';
+			label.style.top = (point.y - 14) + 'px';
+			label.style.transform = 'translateX(-50%)';
+			label.textContent = symbol + Number(values[idx]).toLocaleString();
+			wrapper.appendChild(label);
+		});
+	}
 
     // ★ 只保留這一個 buildScales（帶 opts 的新版）
     function buildScales(palette, opts = {}) {
@@ -1100,6 +1254,7 @@ document.addEventListener('livewire:init', function () {
             try {
                 if (data.isCurrencySmallMultiples) renderCurrencySmallMultiples(data);
 				else if (data.isSmallMultiples) renderSmallMultiples(data);
+				else if (data.isAssetTrend === true && data.type === 'line') renderAssetLineChart(data);
                 else renderChart(data);
             } finally {
                 // 再一個 rAF 確保 chart 已繪製到畫布
@@ -1114,17 +1269,13 @@ document.addEventListener('livewire:init', function () {
 
 	// 狀態：獨立於既有 smallMultiplesMap / chartInstance
 	const currencyChartsMap = new Map(); // key = currency code, value = Chart
-	let currencyRenderMode = null; // 'currency' | null
 
 	/**
-	 * 取得幣別語意色（依 trend）— 沿用宋色（colors.css 的 --song-jade / --song-rose）
+	 * 取得幣別的線條色（幣別專屬色）；未定義 theme → fallback primary
 	 */
-	function getCurrencyTrendColor(trend) {
-		const palette = getSongPalette();
-		const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-		if (trend === 'up')   return isDark ? '#7A9484' : '#5E7A6B'; // --song-jade
-		if (trend === 'down') return isDark ? '#C0736F' : '#A64B4B'; // --song-rose
-		return palette.primary; // flat → primary
+	function getCurrencyLineColor(theme) {
+		if (theme && CURRENCY_THEME_HEX[theme]) return CURRENCY_THEME_HEX[theme];
+		return getSongPalette().primary;
 	}
 
 	/**
@@ -1217,11 +1368,8 @@ document.addEventListener('livewire:init', function () {
 		if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
 		if (currentRenderMode === 'multi') { destroySmallMultiples(); }
 		currentRenderMode = null;
-
-		currencyRenderMode = 'currency';
-
 		const palette = getSongPalette();
-		const years = data.years || [];
+		const years = data.labels || data.years || [];
 		const currencies = data.currencies || [];
 
 		// 空資料
@@ -1248,13 +1396,14 @@ document.addEventListener('livewire:init', function () {
 
 		currencies.forEach((c) => {
 			let chart = currencyChartsMap.get(c.code);
-			const color = getCurrencyTrendColor(c.trend);
+			const lineColor = getCurrencyLineColor(c.theme);
 
 			if (!chart) {
 				// 建立卡片
-				const card = document.createElement('div');
+				const card = document.createElement('div');				
 				card.className = 'bg-base-200/50 border border-base-300/60 rounded-xl p-3';
 				card.dataset.currencyKey = c.code;
+				card.dataset.theme = c.theme || '';
 				card.dataset.trend = c.trend;
 				card.innerHTML = `
 					<div class="flex justify-between items-center mb-2">
@@ -1269,7 +1418,7 @@ document.addEventListener('livewire:init', function () {
 					</div>
 				`;
 				card.querySelector('.currency-name').textContent = `${c.code} (${c.name})`;
-				card.querySelector('.currency-dot').style.background = color;
+				card.querySelector('.currency-dot').style.background = lineColor;
 
 				const metaEl = card.querySelector('.currency-meta');
 				const latestText = document.createElement('span');
@@ -1293,14 +1442,14 @@ document.addEventListener('livewire:init', function () {
 						labels: years,
 						datasets: [{
 							data: c.data,
-							borderColor: color,
-							backgroundColor: color + '26',
+							borderColor: lineColor,
+							backgroundColor: lineColor + '26',
 							borderWidth: 2,
 							fill: true,
 							tension: 0.4,
 							spanGaps: false,
 							pointRadius: 2,
-							pointBackgroundColor: color,
+							pointBackgroundColor: CURRENCY_POINT_COLOR,
 							pointBorderWidth: 0,
 						}]
 					},
@@ -1368,15 +1517,16 @@ document.addEventListener('livewire:init', function () {
 				// 既有圖：更新資料與顏色
 				chart.data.labels = years;
 				chart.data.datasets[0].data = c.data;
-				chart.data.datasets[0].borderColor = color;
-				chart.data.datasets[0].backgroundColor = color + '26';
-				chart.data.datasets[0].pointBackgroundColor = color;
+				chart.data.datasets[0].borderColor = lineColor;
+				chart.data.datasets[0].backgroundColor = lineColor + '26';
+				chart.data.datasets[0].pointBackgroundColor = CURRENCY_POINT_COLOR;
 				chart.update('none');
 
 				const card = chart.canvas.closest('[data-currency-key]');
 				if (card) {
 					card.dataset.trend = c.trend;
-					card.querySelector('.currency-dot').style.background = color;
+					card.dataset.theme = c.theme || '';
+					card.querySelector('.currency-dot').style.background = lineColor;
 					card.querySelector('.currency-latest').textContent =
 						`${c.symbol}${Number(c.latest_value).toLocaleString()}`;
 					const badge = card.querySelector('.currency-yoy');
@@ -1455,17 +1605,17 @@ document.addEventListener('livewire:init', function () {
 					const palette = getSongPalette();
 					currencyChartsMap.forEach((chart) => {
 						const card = chart.canvas.closest('[data-currency-key]');
-						const trend = card?.dataset.trend || 'flat';
-						const color = getCurrencyTrendColor(trend);
-						chart.data.datasets[0].borderColor = color;
-						chart.data.datasets[0].backgroundColor = color + '26';
-						chart.data.datasets[0].pointBackgroundColor = color;
+						const theme = card?.dataset.theme || null;
+						const lineColor = getCurrencyLineColor(theme);
+						chart.data.datasets[0].borderColor = lineColor;
+						chart.data.datasets[0].backgroundColor = lineColor + '26';
+						chart.data.datasets[0].pointBackgroundColor = CURRENCY_POINT_COLOR;
 						chart.options.scales.y.grid.color = palette.grid;
 						chart.options.scales.y.ticks.color = palette.text + '60';
 						chart.options.scales.x.ticks.color = palette.text + '60';
 						chart.update('none');
 						if (card) {
-							card.querySelector('.currency-dot').style.background = color;
+							card.querySelector('.currency-dot').style.background = lineColor;
 							const values = chart.data.datasets[0].data;
 							const symbol = card.querySelector('.currency-latest')?.textContent?.match(/^[^\d-]+/)?.[0] || '';
 							requestAnimationFrame(() => drawCurrencyAnnotations(chart, values, symbol));

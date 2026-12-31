@@ -27,172 +27,9 @@ class ReportStats extends Component
     public bool $showAssetTrend = false;
 
 	// ============================================================
-	// 分幣別年資產趨勢（Small Multiples 用）
+	// 分幣別原幣「當年月度」資產趨勢（Small Multiples 用）
 	// ============================================================
 
-	/**
-	 * 各幣別「原幣」年資產趨勢資料（跨年，不換算）。
-	 *
-	 * - years：[$selectedYear - 5 .. $selectedYear]（6 年），跟隨 date-nav 的 $selectedYear
-	 * - 每年年末各幣別所有 active 賬戶餘額合計（原幣）
-	 * - 餘額合計為 0 → data 補 null（斷線）；非 0 → 實際餘額
-	 * - 排序：依「最新年度年末餘額 × 當前匯率」折合本幣佔比由大到小，本幣置首
-	 * - yoy_change_percent：前一年為 0/null → null；否則 (latest - prev) / prev * 100
-	 * - trend：up / down / flat（後端算好）
-	 *
-	 * 注意：排序與 latest_value 的「折合本幣佔比」使用「當前匯率」
-	 *      （CurrencyService::getRate），因專案無歷史匯率表。
-	 *      圖表數值本身為原幣，不受影響。
-	 *
-	 * @return array{years: string[], currencies: array<int, array<string, mixed>>}
-	 */
-	#[Computed]
-	public function currencyYearlyAssetTrendData(): array
-	{
-		$service = app(CurrencyService::class);
-		$baseCurrency = $this->baseCurrency;
-		$baseCode = $baseCurrency->code ?? 'TWD';
-
-		// 1. years 陣列：固定 6 年，跟隨 selectedYear
-		$endYear = $this->selectedYear;
-		$startYear = $endYear - 5;
-		$years = [];
-		for ($y = $startYear; $y <= $endYear; $y++) {
-			$years[] = (string) $y;
-		}
-
-		// 2. 取所有 active 賬戶，依幣別分組
-		$accounts = FinancialAccount::where('shop_id', $this->shopId)
-			->where('is_active', true)
-			->get(['id', 'currency']);
-
-		if ($accounts->isEmpty()) {
-			return ['years' => $years, 'currencies' => []];
-		}
-
-		$accountsByCurrency = $accounts->groupBy('currency');
-
-		// 3. 每個幣別、每年年末餘額合計（原幣）
-		//    年末時間點：該年 12/31 23:59:59
-		$yearEndPoints = [];
-		foreach ($years as $y) {
-			$yearEndPoints[$y] = Carbon::create((int) $y, 12, 31)->endOfDay();
-		}
-
-		$currenciesData = [];
-		foreach ($accountsByCurrency as $code => $accs) {
-			$values = [];
-			$hasNonZero = false;
-
-			foreach ($years as $y) {
-				$tp = $yearEndPoints[$y];
-				$sum = '0.0000';
-				foreach ($accs as $acc) {
-					$bal = $this->getAccountBalanceAt($acc->id, $tp);
-					$sum = bcadd($sum, $bal, 4);
-				}
-
-				if (bccomp($sum, '0.0000', 4) === 0) {
-					$values[] = null; // 方案 1：餘額合計為 0 → null（斷線）
-				} else {
-					$values[] = (float) round((float) $sum, 2);
-					$hasNonZero = true;
-				}
-			}
-
-			if (!$hasNonZero) continue; // 該幣別 6 年全為 0，略過
-
-			$currency = $service->findByCode($code);
-			if (!$currency) continue;
-
-			// latest_value：最後一年（$selectedYear）的值；若為 null 則往前找最後非 null
-			$latestValue = null;
-			for ($i = count($values) - 1; $i >= 0; $i--) {
-				if ($values[$i] !== null) {
-					$latestValue = $values[$i];
-					break;
-				}
-			}
-			$latestValue = $latestValue ?? 0.0;
-
-			// 前一年（years 倒數第二年）的值
-			$prevValue = $values[count($values) - 2] ?? null;
-
-			// yoy_change_percent：前一年為 0/null → null
-			$yoy = null;
-			if ($prevValue !== null && $prevValue != 0) {
-				$yoy = round((($latestValue - $prevValue) / $prevValue) * 100, 2);
-			}
-
-			// trend：後端算好
-			$trend = 'flat';
-			if ($yoy !== null) {
-				if ($yoy > 0) $trend = 'up';
-				elseif ($yoy < 0) $trend = 'down';
-			} elseif ($prevValue === null && $latestValue > 0) {
-				$trend = 'up'; // 前一年無持有，今年新增
-			}
-
-			$currenciesData[] = [
-				'code' => $code,
-				'name' => $currency->name,
-				'symbol' => $currency->symbol,
-				'data' => $values,
-				'latest_value' => $latestValue,
-				'yoy_change_percent' => $yoy,
-				'trend' => $trend,
-				// 排序用：最新年度年末餘額 × 當前匯率（折合本幣）
-				'_sort_base_value' => $this->toBaseForSort((string) $latestValue, $code, $baseCode, $service),
-			];
-		}
-
-		// 4. 排序：折合本幣佔比由大到小，本幣置首
-		usort($currenciesData, function ($a, $b) use ($baseCode) {
-			// 本幣優先
-			$aIsBase = $a['code'] === $baseCode;
-			$bIsBase = $b['code'] === $baseCode;
-			if ($aIsBase !== $bIsBase) return $aIsBase ? -1 : 1;
-			return bccomp($b['_sort_base_value'], $a['_sort_base_value'], 4);
-		});
-
-		// 移除排序用的臨時欄位
-		foreach ($currenciesData as &$c) {
-			unset($c['_sort_base_value']);
-		}
-		unset($c);
-
-		return [
-			'years' => $years,
-			'currencies' => $currenciesData,
-		];
-	}
-
-	/**
-	 * 排序用：將原幣金額以「當前匯率」折合本幣（僅用於排序，不顯示）。
-	 */
-	private function toBaseForSort(string $amount, string $code, string $baseCode, CurrencyService $service): string
-	{
-		if ($code === $baseCode) return $amount;
-		return $service->convertToBase($amount, $code);
-	}
-
-	/**
-	 * 分幣別年資產趨勢的 JS 資料結構（供 renderByData 分流）。
-	 *
-	 * @return array<string, mixed>
-	 */
-	public function getCurrencySmallMultiplesData(): array
-	{
-		$data = $this->currencyYearlyAssetTrendData;
-
-		return [
-			'type' => 'currencySmallMultiples',
-			'isCurrencySmallMultiples' => true,
-			'years' => $data['years'] ?? [],
-			'currencies' => $data['currencies'] ?? [],
-			'labels' => $data['years'] ?? [], // 別名，方便 JS 統一處理
-		];
-	}
 
     /**
      * 幣別篩選：'all' = 合併（本位幣換算）；其他 = 單一幣別原幣不換算
@@ -626,6 +463,160 @@ class ReportStats extends Component
         });
     }
 
+	/**
+	 * 各幣別「原幣」當年月度資產趨勢（與總資產合併圖同 X 軸：1月..12月）。
+	 *
+	 * - labels：當年 12 個月（'1月'..'12月'），與 assetTrendData 的月度 labels 對齊
+	 * - 每月月末各幣別所有 active 賬戶餘額合計（原幣）
+	 * - 餘額合計為 0 → data 補 null（斷線）；非 0 → 實際餘額
+	 * - 排序：依「12 月餘額 × 當前匯率」折合本幣由大到小，本幣置首
+	 * - yoy_change_percent：改為「年初至今變動」= (12月 - 1月) / 1月 * 100；
+	 *   1 月為 0/null → null；Badge 顯示「—」
+	 * - trend：up / down / flat（後端算好）
+	 *
+	 * 注意：排序的「折合本幣」用當前匯率（CurrencyService::getRate），
+	 *      專案無歷史匯率表；圖表數值本身為原幣，不受影響。
+	 *
+	 * @return array{labels: string[], currencies: array<int, array<string, mixed>>}
+	 */
+	#[Computed]
+	public function currencyMonthlyAssetTrendData(): array
+	{
+		$service = app(CurrencyService::class);
+		$baseCurrency = $this->baseCurrency;
+		$baseCode = $baseCurrency->code ?? 'TWD';
+
+		// 1. labels：當年 12 個月（與 assetTrendData 月度對齊）
+		$labels = [];
+		for ($m = 1; $m <= 12; $m++) {
+			$labels[] = $m . '月';
+		}
+
+		// 2. 取所有 active 賬戶，依幣別分組
+		$accounts = FinancialAccount::where('shop_id', $this->shopId)
+			->where('is_active', true)
+			->get(['id', 'currency']);
+
+		if ($accounts->isEmpty()) {
+			return ['labels' => $labels, 'currencies' => []];
+		}
+
+		$accountsByCurrency = $accounts->groupBy('currency');
+
+		// 3. 每月月末時間點（當年）
+		$monthEndPoints = [];
+		for ($m = 1; $m <= 12; $m++) {
+			$monthEndPoints[$m] = Carbon::create($this->selectedYear, $m)->endOfMonth();
+		}
+
+		$currenciesData = [];
+		$themeMap = config('business.currency_theme_map', []);
+		
+		foreach ($accountsByCurrency as $code => $accs) {
+			$values = [];
+			$hasNonZero = false;
+
+			foreach ($monthEndPoints as $m => $tp) {
+				$sum = '0.0000';
+				foreach ($accs as $acc) {
+					$bal = $this->getAccountBalanceAt($acc->id, $tp);
+					$sum = bcadd($sum, $bal, 4);
+				}
+
+				if (bccomp($sum, '0.0000', 4) === 0) {
+					$values[] = null;
+				} else {
+					$values[] = (float) round((float) $sum, 2);
+					$hasNonZero = true;
+				}
+			}
+
+			if (!$hasNonZero) continue;
+
+			$currency = $service->findByCode($code);
+			if (!$currency) continue;
+
+			// latest_value：12 月值；若為 null 則往前找最後非 null
+			$latestValue = null;
+			for ($i = count($values) - 1; $i >= 0; $i--) {
+				if ($values[$i] !== null) {
+					$latestValue = $values[$i];
+					break;
+				}
+			}
+			$latestValue = $latestValue ?? 0.0;
+
+			// 年初至今變動：12 月 vs 1 月（1 月為 0/null → null）
+			$firstValue = $values[0] ?? null;
+			$yoy = null;
+			if ($firstValue !== null && $firstValue != 0 && $latestValue !== null) {
+				$yoy = round((($latestValue - $firstValue) / $firstValue) * 100, 2);
+			}
+
+			$trend = 'flat';
+			if ($yoy !== null) {
+				if ($yoy > 0) $trend = 'up';
+				elseif ($yoy < 0) $trend = 'down';
+			} elseif ($firstValue === null && $latestValue > 0) {
+				$trend = 'up';
+			}
+
+			$currenciesData[] = [
+				'code' => $code,
+				'name' => $currency->name,
+				'symbol' => $currency->symbol,
+				'theme' => $themeMap[$code] ?? null,
+				'data' => $values,
+				'latest_value' => $latestValue,
+				'yoy_change_percent' => $yoy,
+				'trend' => $trend,
+				'_sort_base_value' => $this->toBaseForSort((string) $latestValue, $code, $baseCode, $service),
+			];
+		}
+
+		// 4. 排序：折合本幣由大到小，本幣置首
+		usort($currenciesData, function ($a, $b) use ($baseCode) {
+			$aIsBase = $a['code'] === $baseCode;
+			$bIsBase = $b['code'] === $baseCode;
+			if ($aIsBase !== $bIsBase) return $aIsBase ? -1 : 1;
+			return bccomp($b['_sort_base_value'], $a['_sort_base_value'], 4);
+		});
+
+		foreach ($currenciesData as &$c) {
+			unset($c['_sort_base_value']);
+		}
+		unset($c);
+
+		return [
+			'labels' => $labels,
+			'currencies' => $currenciesData,
+		];
+	}
+
+	/**
+	 * 排序用：將原幣金額以「當前匯率」折合本幣（僅用於排序，不顯示）。
+	 */
+	private function toBaseForSort(string $amount, string $code, string $baseCode, CurrencyService $service): string
+	{
+		if ($code === $baseCode) return $amount;
+		return $service->convertToBase($amount, $code);
+	}
+
+	/**
+	 * 分幣別當年月度資產趨勢的 JS 資料結構（供 renderByData 分流）。
+	 */
+	public function getCurrencySmallMultiplesData(): array
+	{
+		$data = $this->currencyMonthlyAssetTrendData;
+
+		return [
+			'type' => 'currencySmallMultiples',
+			'isCurrencySmallMultiples' => true,
+			'labels' => $data['labels'] ?? [],
+			'years' => $data['labels'] ?? [], // 別名，相容 JS 既有讀取
+			'currencies' => $data['currencies'] ?? [],
+		];
+	}
     // ============================================================
     // 分類報表
     // ============================================================
@@ -1307,6 +1298,15 @@ $accounts = $query->get();
 		$pad = $range > 0 ? $range * 0.1 : max(abs($maxValue) * 0.02, 1);
 		$centerText = empty($data) ? '0.00' : null;
 
+		// ★ 新增：年初至今 trend（12 月 vs 1 月）
+		$firstVal = $values[0] ?? null;
+		$lastVal = !empty($values) ? end($values) : null;
+		$trend = 'flat';
+		if ($firstVal !== null && $lastVal !== null) {
+			if ($lastVal > $firstVal) $trend = 'up';
+			elseif ($lastVal < $firstVal) $trend = 'down';
+		}
+
 		return [
 			'type' => 'line',
 			'labels' => array_values(collect($data)->pluck('label')->all()),
@@ -1315,10 +1315,11 @@ $accounts = $query->get();
 			'suggestedMax' => $maxValue + $pad,
 			'color' => '#818cf8',
 			'centerText' => $centerText,
-			'unit' => reset($data)['symbol'] ?? 'NT$',
+			'unit' => (is_array($data) && !empty($data)) ? (reset($data)['symbol'] ?? 'NT$') : 'NT$',
 			'isAssetTrend' => true,
 			'isSmallMultiples' => false,
 			'isMultiLine' => false,
+			'trend' => $trend,
 		];
 	}
 	
