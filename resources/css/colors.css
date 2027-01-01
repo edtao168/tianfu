@@ -552,6 +552,18 @@ html:not([data-theme="dark"]) textarea:focus {
         color: var(--song-sky);
         border-color: color-mix(in srgb, var(--song-sky) 30%, transparent);
     }
+
+	.currency-dot-blue   { background-color: rgb(var(--card-blue-rgb) / 0.9); }
+    .currency-dot-red    { background-color: rgb(var(--card-red-rgb) / 0.9); }
+    .currency-dot-green  { background-color: rgb(var(--card-green-rgb) / 0.9); }
+    .currency-dot-purple { background-color: rgb(var(--card-purple-rgb) / 0.9); }
+    .currency-dot-orange { background-color: rgb(var(--card-orange-rgb) / 0.9); }
+
+    [data-theme="dark"] .currency-dot-blue   { background-color: rgb(var(--card-blue-rgb) / 0.75); }
+    [data-theme="dark"] .currency-dot-red    { background-color: rgb(var(--card-red-rgb) / 0.75); }
+    [data-theme="dark"] .currency-dot-green  { background-color: rgb(var(--card-green-rgb) / 0.75); }
+    [data-theme="dark"] .currency-dot-purple { background-color: rgb(var(--card-purple-rgb) / 0.75); }
+    [data-theme="dark"] .currency-dot-orange { background-color: rgb(var(--card-orange-rgb) / 0.75); }
 }
 
 /* ==========================================================================

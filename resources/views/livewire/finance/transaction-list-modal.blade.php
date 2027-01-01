@@ -43,20 +43,20 @@
 									{{ $currencySymbol }}{{ number_format((float)($statsSummary['opening_balance'] ?? 0), 2) }}
 								</span>
 								
-								<span class="text-sm text-emerald-600 dark:text-emerald-400 text-left">收入</span>
-								<span class="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-base">
+								<span class="text-sm text-tx-income text-left">收入</span>
+								<span class="font-mono font-bold text-tx-income text-base">
 									+{{ $currencySymbol }}{{ number_format((float)($statsSummary['total_income'] ?? 0), 2) }}
 								</span>
 								
-								<span class="text-sm text-rose-600 dark:text-rose-400 text-left">支出</span>
-								<span class="font-mono font-bold text-rose-600 dark:text-rose-400 text-base">
+								<span class="text-sm text-tx-expense text-left">支出</span>
+								<span class="font-mono font-bold text-tx-expense text-base">
 									-{{ $currencySymbol }}{{ number_format((float)($statsSummary['total_expense'] ?? 0), 2) }}
 								</span>
 								
 								<span class="text-sm font-bold opacity-70 text-left border-t border-base-200 pt-0.5">期末</span>
 								@php
 									$closing = (float)($statsSummary['closing_balance'] ?? 0);
-									$closingClass = $closing >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
+									$closingClass = $closing >= 0 ? 'text-tx-income' : 'text-tx-expense';
 								@endphp
 								<span class="font-mono font-black text-base {{ $closingClass }} border-t border-base-200 pt-0.5">
 									{{ $currencySymbol }}{{ number_format($closing, 2) }}
@@ -65,20 +65,20 @@
 						@else
 							{{-- 期間模式：收入 → 支出（差額） --}}
 							<div class="grid grid-cols-[60px_1fr] gap-x-4 text-right items-center mr-4 ml-auto">
-								<span class="text-sm text-emerald-600 dark:text-emerald-400 text-left">收入</span>
-								<span class="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-base">
+								<span class="text-sm text-tx-income text-left">收入</span>
+								<span class="font-mono font-bold text-tx-income text-base">
 									+{{ $currencySymbol }}{{ number_format((float)($statsSummary['total_income'] ?? 0), 2) }}
 								</span>
 								
-								<span class="text-sm text-rose-600 dark:text-rose-400 text-left">支出</span>
-								<span class="font-mono font-bold text-rose-600 dark:text-rose-400 text-base">
+								<span class="text-sm text-tx-expense text-left">支出</span>
+								<span class="font-mono font-bold text-tx-expense text-base">
 									-{{ $currencySymbol }}{{ number_format((float)($statsSummary['total_expense'] ?? 0), 2) }}
 								</span>
 								
 								<span class="text-sm font-bold opacity-70 text-left border-t border-base-200 pt-0.5">差額</span>
 								@php
 									$net = (float)($statsSummary['net_amount'] ?? 0);
-									$netClass = $net > 0 ? 'text-emerald-600 dark:text-emerald-400' : ($net < 0 ? 'text-rose-600 dark:text-rose-400' : 'opacity-70');
+									$netClass = $net > 0 ? 'text-tx-income' : ($net < 0 ? 'text-tx-expense' : 'opacity-70');
 								@endphp
 								<span class="font-mono font-black text-base {{ $netClass }} border-t border-base-200 pt-0.5">
 									{{ $net > 0 ? '+' : '' }}{{ $currencySymbol }}{{ number_format($net, 2) }}
@@ -120,7 +120,7 @@
 						<div class="space-y-3">
 							{{-- 日期標頭 --}}
 							<div class="text-sm font-bold opacity-70 tracking-wider flex items-center gap-2 px-2">
-								<span class="w-2 h-2 rounded-full bg-teal-500/70"></span>
+								<span class="w-2 h-2 rounded-full bg-tx-transfer/70"></span>
 								<span>{{ date('Y 年 m 月 d 日', strtotime($date)) }}</span>
 								<span class="opacity-70">週{{ ['日','一','二','三','四','五','六'][date('w', strtotime($date))] }}</span>
 								<span class="text-xs font-normal opacity-50 ml-1">({{ count($dayTransactions) }} 筆)</span>

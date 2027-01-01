@@ -26,11 +26,6 @@ class ReportStats extends Component
     public string $assetTab = 'month';
     public bool $showAssetTrend = false;
 
-	// ============================================================
-	// 分幣別原幣「當年月度」資產趨勢（Small Multiples 用）
-	// ============================================================
-
-
     /**
      * 幣別篩選：'all' = 合併（本位幣換算）；其他 = 單一幣別原幣不換算
      */
@@ -462,6 +457,10 @@ class ReportStats extends Component
               ->orWhereHas('toAccount', fn($qq) => $qq->where('currency', $code));
         });
     }
+
+	// ============================================================
+	// 分幣別原幣「當年月度」資產趨勢（Small Multiples 用）
+	// ============================================================
 
 	/**
 	 * 各幣別「原幣」當年月度資產趨勢（與總資產合併圖同 X 軸：1月..12月）。

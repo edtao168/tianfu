@@ -4,7 +4,7 @@
     <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-4 border-b border-base-200 pb-4">
         <div>
             <h1 class="text-lg font-bold tracking-wider text-base-content flex items-center gap-2">
-                <span class="w-1.5 h-4 bg-primary rounded-full"></span>
+                <span class="w-1.5 h-4 bg-tx-transfer rounded-full"></span>
                 帳簿備份設定
             </h1>
             <p class="text-xs text-base-content/70 mt-1">管理雲端同步之資料庫備份檔</p>

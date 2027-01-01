@@ -65,23 +65,23 @@
             </div>
 
             {{-- 期間收支數據卡片 (1:1 雙欄) --}}
-            <div class="grid grid-cols-2 gap-2">
-                <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+            <div class="grid grid-cols-2 gap-2">                
+				<div class="flex items-center justify-between px-3 py-2 rounded-xl bg-tx-income/10 border border-tx-income/20">
                     <div class="flex items-center gap-1.5">
-                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                        <span class="text-xs font-semibold text-emerald-600 dark:text-emerald-400">收入</span>
+                        <span class="w-2 h-2 rounded-full bg-tx-income"></span>
+                        <span class="text-xs font-semibold text-tx-income">收入</span>
                     </div>
-                    <span class="font-mono font-extrabold text-xs sm:text-sm text-emerald-600 dark:text-emerald-400 truncate ml-1">
+                    <span class="font-mono font-extrabold text-xs sm:text-sm text-tx-income truncate ml-1">
                         +{{ $baseSymbol }}{{ $totalIncome }}
                     </span>
                 </div>
 
-                <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-rose-500/10 border border-rose-500/20">
+                <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-tx-expense/10 border border-tx-expense/20">
                     <div class="flex items-center gap-1.5">
-                        <span class="w-2 h-2 rounded-full bg-rose-500"></span>
-                        <span class="text-xs font-semibold text-rose-600 dark:text-rose-400">支出</span>
+                        <span class="w-2 h-2 rounded-full bg-tx-expense"></span>
+                        <span class="text-xs font-semibold text-tx-expense">支出</span>
                     </div>
-                    <span class="font-mono font-extrabold text-xs sm:text-sm text-rose-600 dark:text-rose-400 truncate ml-1">
+                    <span class="font-mono font-extrabold text-xs sm:text-sm text-tx-expense truncate ml-1">
                         -{{ $baseSymbol }}{{ $totalExpense }}
                     </span>
                 </div>
@@ -157,7 +157,7 @@
             <div class="space-y-3">
                 {{-- 日期標頭 --}}
                 <div class="text-xs font-bold opacity-70 tracking-wider flex items-center gap-2 px-2">
-                    <span class="w-1.5 h-1.5 rounded-full bg-teal-500/70"></span>
+					<span class="w-1.5 h-1.5 rounded-full bg-tx-transfer/70"></span>
                     @if($isYearGroup)
                         {{-- year 模式：2026 年 11 月 --}}
                         <span>{{ $groupDate->format('Y 年 m 月') }}</span>

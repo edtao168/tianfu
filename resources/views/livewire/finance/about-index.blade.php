@@ -2,10 +2,10 @@
 <div class="p-6 max-w-3xl mx-auto space-y-6">
     
     {{-- 頁頭區 --}}
-    <div class="flex flex-wrap justify-between items-center gap-3 border-b border-stone-200/60 dark:border-stone-800 pb-4">
+    <div class="flex flex-wrap justify-between items-center gap-3 border-b border-base-200 pb-4">
         <div>
             <h1 class="text-lg font-bold tracking-wider text-base-content flex items-center gap-2">
-                <span class="w-1.5 h-4 rounded-full bg-primary"></span>
+                <span class="w-1.5 h-4 rounded-full bg-tx-transfer"></span>
                 關於添富記賬
             </h1>
             <p class="text-xs text-base-content/60 mt-1">版本 {{ $this->getVersion() }} · 簡單生活記帳系統</p>
@@ -32,7 +32,7 @@
     {{-- 核心理念 --}}
     <x-card class="bg-base-100 shadow-sm">
         <div class="flex items-center gap-4 mb-4">
-            <div class="w-12 h-12 rounded-full overflow-hidden border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 flex items-center justify-center shadow-sm">
+            <div class="w-12 h-12 rounded-full overflow-hidden border border-base-200 bg-base-100 flex items-center justify-center shadow-sm">
                 <img src="{{ asset('me.jpg') }}" class="w-full h-full object-cover" />
             </div>
             <div>

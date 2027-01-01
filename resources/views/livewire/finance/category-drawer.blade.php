@@ -1,4 +1,4 @@
-<!-- filepath: resources/views/livewire/finance/category-drawer.blade.php -->
+{{-- filepath: resources/views/livewire/finance/category-drawer.blade.php --}}
 <div class="{{ $currentParentId ? 'template-modal-blue' : '' }}">
     
     {{-- 遮罩層：放置在根元素內部，點擊可關閉 Drawer --}}
@@ -53,14 +53,14 @@
                                 ? 'bg-base-100/60' 
                                 : 'bg-base-200/60' 
                             }}">
-                    <button class="tab tab-xs font-bold transition-all duration-200 song-interactive {{ $activeTab === 'expense' ? 'tab-active bg-rose-500 text-white shadow-xs' : 'text-base-content/70' }}"
+                    <button class="tab tab-xs font-bold transition-all duration-200 song-interactive {{ $activeTab === 'expense' ? 'tab-active bg-tx-expense text-white shadow-xs' : 'text-base-content/70' }}"
                             wire:click="switchTab('expense')">
                         <span class="flex items-center gap-1">
                             <x-heroicon-o-arrow-down-right class="w-3.5 h-3.5" />
                             支出類
                         </span>
                     </button>
-                    <button class="tab tab-xs font-bold transition-all duration-200 song-interactive {{ $activeTab === 'income' ? 'tab-active bg-emerald-600 text-white shadow-xs' : 'text-base-content/70' }}"
+                    <button class="tab tab-xs font-bold transition-all duration-200 song-interactive {{ $activeTab === 'income' ? 'tab-active bg-tx-income text-white shadow-xs' : 'text-base-content/70' }}"
                             wire:click="switchTab('income')">
                         <span class="flex items-center gap-1">
                             <x-heroicon-o-arrow-up-right class="w-3.5 h-3.5" />
@@ -117,7 +117,7 @@
                         <div>
                             <label class="label label-text font-bold text-xs text-base-content/80">分類名稱 *</label>
                             <input type="text" wire:model="name" class="input input-bordered input-sm w-full bg-base-100 text-base-content border-base-200" placeholder="例如：餐飲、交通...">
-                            @error('name') <span class="text-rose-500 text-xs block mt-1">{{ $message }}</span> @enderror
+                            @error('name') <span class="text-tx-expense text-xs block mt-1">{{ $message }}</span> @enderror
                         </div>
 
                         @if(!$currentParentId)
@@ -236,12 +236,12 @@
                                     
                                     @if(!$isDefault)
                                         <button wire:click.stop="editCategory({{ $category->id }})" 
-                                                class="btn btn-ghost btn-xs p-1 text-base-content/70 hover:text-amber-600 song-interactive">
+                                                class="btn btn-ghost btn-xs p-1 text-base-content/70 hover:text-tx-transfer song-interactive">
                                             <x-heroicon-o-pencil-square class="w-4 h-4" />
                                         </button>
                                         
                                         <button wire:click.stop="confirmDeleteCategory({{ $category->id }})" 
-                                                class="btn btn-ghost btn-xs p-1 text-rose-400 hover:text-rose-600 song-interactive">
+                                                class="btn btn-ghost btn-xs p-1 text-tx-expense hover:opacity-80 song-interactive">
                                             <x-heroicon-o-trash class="w-4 h-4" />
                                         </button>
                                     @else
@@ -307,11 +307,11 @@
                                     
                                     @if(!$isDefault)
                                         <button wire:click.stop="editCategory({{ $category->id }})" 
-                                                class="btn btn-ghost btn-xs p-1 text-base-content/70 hover:text-amber-600 song-interactive">
+                                                class="btn btn-ghost btn-xs p-1 text-base-content/70 hover:text-tx-transfer song-interactive">
                                             <x-heroicon-o-pencil-square class="w-4 h-4" />
                                         </button>
                                         <button wire:click.stop="confirmDeleteCategory({{ $category->id }})" 
-                                                class="btn btn-ghost btn-xs p-1 text-rose-400 hover:text-rose-600 song-interactive">
+                                                class="btn btn-ghost btn-xs p-1 text-tx-expense hover:opacity-80 song-interactive">
                                             <x-heroicon-o-trash class="w-4 h-4" />
                                         </button>
                                     @else
@@ -365,7 +365,7 @@
             {{-- 對話框主體 --}}
             <div class="relative w-full max-w-sm bg-base-100 border border-base-200 rounded-2xl p-6 shadow-2xl transition-all duration-300 transform scale-100">
                 <div class="flex items-start gap-4">
-                    <div class="w-10 h-10 rounded-full bg-rose-500/10 flex items-center justify-center flex-shrink-0 text-rose-500">
+                    <div class="w-10 h-10 rounded-full bg-warning/15 flex items-center justify-center flex-shrink-0 text-warning">
                         <x-heroicon-o-exclamation-triangle class="w-5 h-5" />
                     </div>
                     <div class="flex-1">
@@ -385,7 +385,7 @@
                     </button>
                     <button type="button" 
                             wire:click="deleteCategory({{ $confirmingDeletion }})" 
-                            class="btn btn-error btn-sm px-4 text-white song-interactive">
+                            class="btn-red btn-sm px-4 song-interactive">
                         確認刪除
                     </button>
                 </div>

@@ -265,38 +265,17 @@
     @foreach($this->currencyGroups as $group)
         @php
             $currencyTheme = $group['theme'] ?? 'blue';
-            // P3-12：幣別主題色映射改讀 config/business.php。
-            $currencyColorMap = config('business.currency_tailwind_color_map', [
-                'blue'   => 'sky',
-                'red'    => 'rose',
-                'green'  => 'emerald',
-                'purple' => 'violet',
-                'orange' => 'orange',
-            ]);
-            $dotColor = $currencyColorMap[$currencyTheme] ?? 'sky';
-        @endphp
+            $dotTheme = in_array($theme, ['blue', 'red', 'green', 'purple', 'orange'], true) ? $theme : 'blue';
+		@endphp
 
         <div class="space-y-3.5 pt-2 animate-fadeIn">
             {{-- 分幣別標題列 --}}
 			<div class="flex items-center gap-2">
 				<span class="flex items-center gap-2 min-w-0">
-					@php
-    // Tailwind 生產構建需掃到完整類名字面量，故以靜態映射表查表。
-    // key 對應 currency_tailwind_color_map 的值（sky/rose/emerald/violet/orange）。
-    $dotColorClassMap = [
-        'sky'     => 'bg-sky-500',
-        'rose'    => 'bg-rose-500',
-        'emerald' => 'bg-emerald-500',
-        'violet'  => 'bg-violet-500',
-        'orange'  => 'bg-orange-500',
-    ];
-    $dotClass = $dotColorClassMap[$dotColor] ?? 'bg-gray-500';
-@endphp
-
-<span class="w-1.5 h-4 rounded-full {{ $dotClass }} flex-shrink-0"></span>
-					<span class="text-sm font-bold text-base-content truncate">
-						{{ $group['currency_name'] }}帳戶資產
-					</span>
+					<span class="w-1.5 h-4 rounded-full currency-dot-{{ $dotTheme }} flex-shrink-0"></span>
+                    <span class="text-sm font-bold text-base-content truncate">
+                        {{ $group['currency_name'] }}帳戶資產
+                    </span>
 					<span class="text-xs opacity-50 font-mono font-normal flex-shrink-0">{{ $group['currency'] }}</span>
 				</span>
 

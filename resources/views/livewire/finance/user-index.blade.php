@@ -5,7 +5,7 @@
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-base-200 pb-4">
         <div>
             <h1 class="text-lg font-bold tracking-wider text-base-content flex items-center gap-2">
-                <span class="w-1.5 h-4 rounded-full bg-teal-600"></span>
+                <span class="w-1.5 h-4 rounded-full bg-tx-transfer"></span>
                 成員管理
             </h1>
             <p class="text-xs text-base-content/60 mt-1">本帳本的所有成員</p>
@@ -29,7 +29,7 @@
                 wire:click="view({{ $user->id }})"
             >
                 <div class="flex items-start gap-3">
-                    <div class="w-14 h-14 rounded-full border border-base-200 shadow-sm overflow-hidden flex-shrink-0 group-hover:border-teal-200 transition-colors">
+                    <div class="w-14 h-14 rounded-full border border-base-200 shadow-sm overflow-hidden flex-shrink-0 group-hover:border-base-content/30 transition-colors">
                         <img
                             src="{{ $user->photo_path ? asset('storage/' . $user->photo_path) : asset('me.jpg') }}"
                             class="w-full h-full object-cover"
@@ -49,16 +49,16 @@
 
                         <div class="flex flex-wrap gap-1.5 pt-1">
                             @if(!empty($user->contacts['line']))
-                                <span class="inline-flex items-center gap-0.5 text-[10px] bg-sky-50 text-sky-600 px-2 py-0.5 rounded-full border border-sky-100/50">
+                                <span class="inline-flex items-center gap-0.5 text-[10px] bg-base-200/80 text-base-content/80 px-2 py-0.5 rounded-full border border-base-300/60">
                                     <x-icon name="o-chat-bubble-left" class="w-3 h-3" /> Line
                                 </span>
                             @endif
                             @if(!empty($user->contacts['carrier_num']))
-                                <span class="inline-flex items-center gap-0.5 text-[10px] bg-amber-50 text-amber-600 px-2 py-0.5 rounded-full border border-amber-100/50">
+								<span class="inline-flex items-center gap-0.5 text-[10px] bg-base-200/80 text-base-content/80 px-2 py-0.5 rounded-full border border-base-300/60">
                                     <x-icon name="o-qr-code" class="w-3 h-3" /> 載具
                                 </span>
                             @endif
-                            <span class="inline-flex items-center text-[10px] {{ $user->is_active ? 'bg-teal-50 text-teal-600' : 'bg-rose-50 text-rose-500' }} px-2 py-0.5 rounded-full border {{ $user->is_active ? 'border-teal-100/50' : 'border-rose-100/50' }}">
+                            <span class="inline-flex items-center text-[10px] {{ $user->is_active ? 'bg-tx-income/10 text-tx-income border-tx-income/20' : 'bg-tx-expense/10 text-tx-expense border-tx-expense/20' }} px-2 py-0.5 rounded-full border">
                                 {{ $user->is_active ? '● 啟用' : '● 凍結' }}
                             </span>
                         </div>
@@ -131,7 +131,7 @@
                     </div>
                     <div class="flex justify-between px-3 py-2 text-sm">
                         <span class="text-base-content/60">狀態</span>
-                        <span class="{{ $viewingUser->is_active ? 'text-teal-600' : 'text-rose-500' }}">
+                        <span class="{{ $viewingUser->is_active ? 'text-tx-income' : 'text-tx-expense' }}">
                             {{ $viewingUser->is_active ? '啟用' : '凍結' }}
                         </span>
                     </div>

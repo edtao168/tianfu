@@ -7,7 +7,10 @@
     {{-- ============================================================ --}}
     <div class="flex flex-col gap-3 sm:gap-4 md:flex-row md:items-center md:justify-between border-b border-base-200 pb-4 sm:pb-5">
         <div>
-            <h1 class="text-xl sm:text-2xl font-bold text-base-content">💱 匯率設定</h1>
+            <h1 class="text-xl sm:text-2xl font-bold text-base-content flex items-center gap-2">
+                <span class="w-1.5 h-5 rounded-full bg-tx-transfer"></span>
+                <span>💱 匯率設定</span>
+            </h1>
             <p class="text-xs sm:text-sm text-base-content/70 mt-0.5 sm:mt-1">管理多幣別與換算本幣，所有統計報表將以本幣貨幣顯示</p>
         </div>
         @if($isOwner)
@@ -28,16 +31,16 @@
     {{-- 2. 訊息提示 --}}
     {{-- ============================================================ --}}
     @if(session()->has('message'))
-        <div class="alert alert-success shadow-lg rounded-xl border border-emerald-200/60 dark:border-emerald-800/60 bg-emerald-50/60 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-200 text-sm">
-            <x-heroicon-o-check-circle class="w-4 h-4 sm:w-5 sm:h-5 text-emerald-500 dark:text-emerald-400 flex-shrink-0" />
-            <span class="break-words">{{ session('message') }}</span>
+        <div class="alert shadow-lg rounded-xl border border-tx-income/30 bg-tx-income/10 text-tx-income text-sm">
+            <x-heroicon-o-check-circle class="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0" />
+            <span class="break-words text-base-content">{{ session('message') }}</span>
         </div>
     @endif
 
     @if(session()->has('error'))
-        <div class="alert alert-error shadow-lg rounded-xl border border-rose-200/60 dark:border-rose-800/60 bg-rose-50/60 dark:bg-rose-900/30 text-rose-800 dark:text-rose-200 text-sm">
-            <x-heroicon-o-exclamation-circle class="w-4 h-4 sm:w-5 sm:h-5 text-rose-500 dark:text-rose-400 flex-shrink-0" />
-            <span class="break-words">{{ session('error') }}</span>
+        <div class="alert shadow-lg rounded-xl border border-tx-expense/30 bg-tx-expense/10 text-tx-expense text-sm">
+            <x-heroicon-o-exclamation-circle class="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0" />
+            <span class="break-words text-base-content">{{ session('error') }}</span>
         </div>
     @endif
 
@@ -84,13 +87,13 @@
 
                 <div class="flex flex-col sm:flex-row flex-wrap items-start sm:items-center gap-3 sm:gap-6 mt-4">
                     <label class="flex items-center gap-2 cursor-pointer">
-                        <input type="checkbox" wire:model="is_base" class="checkbox checkbox-primary checkbox-sm sm:checkbox-md" />
-                        <span class="text-xs sm:text-sm text-base-content"> 設為本幣貨幣</span>
+                        <input type="checkbox" wire:model="is_base" class="checkbox checkbox-sm sm:checkbox-md border-base-300" />
+                        <span class="text-xs sm:text-sm text-base-content">設為本幣貨幣</span>
                     </label>
 
                     <label class="flex items-center gap-2 cursor-pointer">
-                        <input type="checkbox" wire:model="is_active" class="checkbox checkbox-success checkbox-sm sm:checkbox-md" />
-                        <span class="text-xs sm:text-sm text-base-content"> 啟用</span>
+                        <input type="checkbox" wire:model="is_active" class="checkbox checkbox-sm sm:checkbox-md border-base-300" />
+                        <span class="text-xs sm:text-sm text-base-content">啟用</span>
                     </label>
 
                     <div class="flex gap-2 w-full sm:w-auto sm:ml-auto mt-2 sm:mt-0">
@@ -142,35 +145,29 @@
 
     @if($currencies->count() > 0)
 
-        {{-- 5.1 本幣貨幣卡（醒目展示，樣式保持不變） --}}
+        {{-- 5.1 本幣貨幣卡 --}}
         @if($baseCurrency)
-            <div class="relative overflow-hidden bg-gradient-to-br from-indigo-600 via-indigo-500 to-purple-600 dark:from-indigo-700 dark:via-indigo-600 dark:to-purple-700 rounded-2xl p-5 sm:p-8 text-white shadow-xl">
-                {{-- 背景裝飾 --}}
-                <div class="absolute top-0 right-0 w-48 h-48 bg-white/5 rounded-full -translate-y-1/2 translate-x-1/3"></div>
-                <div class="absolute bottom-0 left-0 w-32 h-32 bg-white/5 rounded-full translate-y-1/2 -translate-x-1/3"></div>
-
+            <div class="assets-card relative overflow-hidden p-5 sm:p-8 text-base-content">
                 <div class="relative z-10 flex flex-col sm:flex-row items-center sm:items-center justify-between gap-4">
                     {{-- 左側：圓形貨幣符號 + 幣別資訊 --}}
                     <div class="flex items-center gap-4 sm:gap-6 w-full sm:w-auto">
-                        {{-- 圓形貨幣符號 --}}
-                        <div class="flex-shrink-0 w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center text-3xl sm:text-4xl font-bold border-2 border-white/30 shadow-lg">
+                        <div class="flex-shrink-0 w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-base-100/90 text-tx-transfer flex items-center justify-center text-3xl sm:text-4xl font-bold border-2 border-tx-transfer/40 shadow-lg">
                             {{ $baseCurrency->symbol }}
                         </div>
 
-                        {{-- 幣別資訊 --}}
                         <div>
                             <div class="flex items-center gap-2">
-                                <span class="text-xs text-white/70 font-medium tracking-wider">本幣（本位幣）</span>
+                                <span class="text-xs text-base-content/70 font-medium tracking-wider">本幣（本位幣）</span>
                                 @if($baseCurrency->is_active)
-                                    <span class="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse"></span>
+                                    <span class="w-1.5 h-1.5 bg-tx-income rounded-full animate-pulse"></span>
                                 @endif
                             </div>
                             <div class="flex items-end gap-2 sm:gap-3 mt-0.5">
-                                <span class="text-2xl sm:text-3xl font-bold tracking-tight">{{ $baseCurrency->code }}</span>
-                                <span class="text-sm sm:text-base text-white/80">{{ $baseCurrency->name }}</span>
+                                <span class="text-2xl sm:text-3xl font-bold tracking-tight text-base-content">{{ $baseCurrency->code }}</span>
+                                <span class="text-sm sm:text-base text-base-content/75">{{ $baseCurrency->name }}</span>
                             </div>
-                            <div class="flex items-center gap-2 mt-1 text-xs sm:text-sm text-white/60">
-                                <span>匯率：<span class="font-mono text-white/80 font-semibold">1.000000</span></span>
+                            <div class="flex items-center gap-2 mt-1 text-xs sm:text-sm text-base-content/65">
+                                <span>匯率：<span class="font-mono text-base-content font-semibold">1.000000</span></span>
                             </div>
                         </div>
                     </div>
@@ -183,24 +180,24 @@
                                 icon="o-pencil"
                                 size="xs"
                                 wire:click="edit({{ $baseCurrency->id }})"
-                                class="bg-white/20 hover:bg-white/30 text-white border-white/20 btn-xs sm:btn-sm song-interactive"
+                                class="btn-light btn-xs sm:btn-sm song-interactive"
                             />
                         </div>
                     @endif
                 </div>
 
                 {{-- 底部提示 --}}
-                <div class="relative z-10 mt-4 pt-4 border-t border-white/10 text-xs text-white/50 flex items-center gap-2">
+                <div class="relative z-10 mt-4 pt-4 border-t border-base-content/10 text-xs text-base-content/60 flex items-center gap-2">
                     <span>💡</span>
                     <span>所有帳戶金額將以此為基準換算</span>
                 </div>
             </div>
         @else
             {{-- 沒有本幣時的提示 --}}
-            <div class="bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 rounded-xl p-6 text-center">
-                <p class="text-amber-700 dark:text-amber-300">⚠️ 尚未設定本幣貨幣，請先新增一個幣別並設為本幣</p>
+            <div class="rounded-xl border border-warning/40 bg-warning/10 p-6 text-center">
+                <p class="text-warning font-medium">⚠️ 尚未設定本幣貨幣，請先新增一個幣別並設為本幣</p>
                 @if($isOwner)
-                    <x-button label="新增幣別" icon="o-plus" wire:click="create" class="btn-primary mt-3 song-interactive" />
+                    <x-button label="新增幣別" icon="o-plus" wire:click="create" class="btn-green mt-3 song-interactive" />
                 @endif
             </div>
         @endif
@@ -218,7 +215,6 @@
                 @foreach($currencies as $currency)
                     @if(!$currency->is_base)
                         @php
-                            // 靜態映射表：btn-* 為 colors.css 自訂 class，避免動態拼接（規範第七節）。
                             $btnClassMap = [
                                 'blue'   => 'btn-blue',
                                 'red'    => 'btn-red',
@@ -238,15 +234,14 @@
                                 {{-- 幣別標題列：圓形符號 + 代碼 + 狀態 --}}
                                 <div class="flex items-start justify-between">
                                     <div class="flex items-center gap-3">
-                                        {{-- 小圓形貨幣符號 --}}
-                                        <div class="flex-shrink-0 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-base-200 backdrop-blur-sm flex items-center justify-center text-base sm:text-lg font-bold border border-base-200 shadow-sm">
+                                        <div class="flex-shrink-0 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-base-200 flex items-center justify-center text-base sm:text-lg font-bold border border-base-200 shadow-sm">
                                             <span class="currency-symbol text-base-content">{{ $currency->symbol }}</span>
                                         </div>
                                         <div>
                                             <div class="flex items-center gap-2">
                                                 <span class="text-lg sm:text-xl font-bold text-base-content">{{ $currency->code }}</span>
                                                 @if(!$currency->is_active)
-                                                    <span class="badge badge-error badge-sm text-[10px]">停用</span>
+                                                    <span class="badge badge-sm text-[10px] bg-tx-expense/15 text-tx-expense border border-tx-expense/30">停用</span>
                                                 @endif
                                             </div>
                                             <p class="text-xs sm:text-sm text-base-content/70">{{ $currency->name }}</p>
@@ -277,7 +272,7 @@
                                             label="👑 設為本幣"
                                             size="xs"
                                             wire:click="setBase({{ $currency->id }})"
-                                            class="btn-primary btn-xs song-interactive "
+                                            class="btn-blue btn-xs song-interactive"
                                             wire:confirm="確定要將 {{ $currency->name }} 設為本幣貨幣嗎？\n所有金額將以此為基準換算！"
                                         />
 
@@ -306,7 +301,7 @@
 
     @else
         {{-- 完全沒有幣別時 --}}
-        <div class="bg-base-200/50 backdrop-blur-sm rounded-xl border border-base-200 p-8 sm:p-12 text-center">
+        <div class="bg-base-200/50 rounded-xl border border-base-200 p-8 sm:p-12 text-center">
             <div class="text-6xl mb-4">💱</div>
             <p class="text-lg font-medium text-base-content">還沒有設定任何幣別</p>
             <p class="text-sm text-base-content/60 mt-1">請先新增一個幣別，並設為本幣貨幣</p>
@@ -329,36 +324,36 @@
     {{-- 7. 使用說明 --}}
     {{-- ============================================================ --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-4">
-        <div class="bg-blue-50/60 dark:bg-blue-900/20 rounded-xl p-4 border border-blue-200/40 dark:border-blue-800/40">
-            <div class="flex items-center gap-2 text-blue-700 dark:text-blue-300">
+        <div class="bg-base-200/70 rounded-xl p-4 border border-base-300">
+            <div class="flex items-center gap-2 text-tx-transfer">
                 <span class="text-xl">👑</span>
                 <span class="font-semibold text-sm">本幣貨幣</span>
             </div>
-            <p class="text-xs text-blue-600/70 dark:text-blue-400/70 mt-1">記帳的主要貨幣，所有金額以此為基礎換算</p>
+            <p class="text-xs text-base-content/70 mt-1">記帳的主要貨幣，所有金額以此為基礎換算</p>
         </div>
 
-        <div class="bg-emerald-50/60 dark:bg-emerald-900/20 rounded-xl p-4 border border-emerald-200/40 dark:border-emerald-800/40">
-            <div class="flex items-center gap-2 text-emerald-700 dark:text-emerald-300">
+        <div class="bg-base-200/70 rounded-xl p-4 border border-base-300">
+            <div class="flex items-center gap-2 text-tx-income">
                 <span class="text-xl">💱</span>
                 <span class="font-semibold text-sm">匯率定義</span>
             </div>
-            <p class="text-xs text-emerald-600/70 dark:text-emerald-400/70 mt-1">1 單位該貨幣 = ? 本幣貨幣</p>
+            <p class="text-xs text-base-content/70 mt-1">1 單位該貨幣 = ? 本幣貨幣</p>
         </div>
 
-        <div class="bg-amber-50/60 dark:bg-amber-900/20 rounded-xl p-4 border border-amber-200/40 dark:border-amber-800/40">
-            <div class="flex items-center gap-2 text-amber-700 dark:text-amber-300">
+        <div class="bg-base-200/70 rounded-xl p-4 border border-base-300">
+            <div class="flex items-center gap-2 text-warning">
                 <span class="text-xl">⛔</span>
                 <span class="font-semibold text-sm">停用</span>
             </div>
-            <p class="text-xs text-amber-600/70 dark:text-amber-400/70 mt-1">停用的幣別不會出現在記帳選項中</p>
+            <p class="text-xs text-base-content/70 mt-1">停用的幣別不會出現在記帳選項中</p>
         </div>
 
-        <div class="bg-rose-50/60 dark:bg-rose-900/20 rounded-xl p-4 border border-rose-200/40 dark:border-rose-800/40">
-            <div class="flex items-center gap-2 text-rose-700 dark:text-rose-300">
+        <div class="bg-base-200/70 rounded-xl p-4 border border-base-300">
+            <div class="flex items-center gap-2 text-tx-expense">
                 <span class="text-xl">🗑️</span>
                 <span class="font-semibold text-sm">刪除</span>
             </div>
-            <p class="text-xs text-rose-600/70 dark:text-rose-400/70 mt-1">只有未被任何帳戶使用的幣別才能刪除</p>
+            <p class="text-xs text-base-content/70 mt-1">只有未被任何帳戶使用的幣別才能刪除</p>
         </div>
     </div>
 

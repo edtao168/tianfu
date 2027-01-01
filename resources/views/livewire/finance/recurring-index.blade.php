@@ -47,9 +47,9 @@
                         <div class="flex items-center gap-2 flex-wrap">
                             <span class="badge badge-sm {{ $typeBadge }}">{{ $typeLabel }}</span>
                             @if($item->is_active)
-                                <span class="badge badge-success badge-sm">啟用中</span>
+                                <span class="badge badge-tx-income badge-sm">啟用中</span>
                             @else
-                                <span class="badge badge-error badge-sm">已停用</span>
+                                <span class="badge badge-tx-expense badge-sm">已停用</span>
                             @endif
                         </div>
                         <div class="font-bold text-base mt-1.5 truncate {{ $typeColor }}">{{ $item->name }}</div>
@@ -61,7 +61,7 @@
                         {{-- 點擊右側獨立按鈕時加上 @click.stop 避免事件冒泡觸發兩次編輯 --}}
 						@if($isOwner) 
 							<x-button icon="o-pencil" wire:click="edit({{ $item->id }})" class="btn-sm btn-ghost song-interactive" title="編輯" />
-							<x-button icon="o-trash" wire:click="delete({{ $item->id }})" wire:confirm="確定要刪除這個定期項目嗎？" class="btn-sm btn-ghost text-error song-interactive" title="刪除" />
+							<x-button icon="o-trash" wire:click="delete({{ $item->id }})" wire:confirm="確定要刪除這個定期項目嗎？" class="btn-sm btn-ghost text-tx-expense song-interactive" title="刪除" />
 						@endif
                     </div>
                 </div>
@@ -130,9 +130,9 @@
 					{{-- 類型切換 --}}
 					@php
 						$recurringTypeClasses = [
-							'expense'  => 'bg-tx-expense text-white shadow-rose-900/20',
-							'income'   => 'bg-tx-income text-white shadow-emerald-900/20',
-							'transfer' => 'bg-tx-transfer text-white shadow-sky-900/20',
+							'expense'  => 'bg-tx-expense text-white',
+							'income'   => 'bg-tx-income text-white',
+							'transfer' => 'bg-tx-transfer text-white',
 						];
 					@endphp
 					<div class="grid grid-cols-3 gap-1.5 mb-5">

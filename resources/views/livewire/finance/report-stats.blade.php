@@ -61,11 +61,11 @@
 					{{-- 支出 / 收入 / 結餘 --}}
 					@case('direction')
 						<span class="inline-flex items-center gap-1 px-2 py-1 rounded-md
-							{{ $active['value'] === 'expense' ? 'bg-error/10 text-error' :
-							   ($active['value'] === 'income' ? 'bg-success/10 text-success' : 'bg-base-200 text-base-content/70') }}">
+							{{ $active['value'] === 'expense' ? 'bg-tx-expense/10 text-tx-expense' :
++							   ($active['value'] === 'income' ? 'bg-tx-income/10 text-tx-income' : 'bg-base-200 text-base-content/70') }}">
 							<span class="w-1.5 h-1.5 rounded-full
-								{{ $active['value'] === 'expense' ? 'bg-error' :
-								   ($active['value'] === 'income' ? 'bg-success' : 'bg-base-content/50') }}"></span>
+								{{ $active['value'] === 'expense' ? 'bg-tx-expense/10 text-tx-expense' :
++							   ($active['value'] === 'income' ? 'bg-tx-income/10 text-tx-income' : 'bg-base-200 text-base-content/70') }}">
 							{{ $active['label'] }}
 						</span>
 						@break
